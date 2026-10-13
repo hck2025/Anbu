@@ -1,4 +1,4 @@
-package com.example.anbu
+package com.kghc4232.anbu
 
 import org.junit.Test
 

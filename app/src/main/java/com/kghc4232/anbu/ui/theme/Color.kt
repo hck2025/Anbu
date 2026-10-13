@@ -1,4 +1,4 @@
-package com.example.anbu.ui.theme
+package com.kghc4232.anbu.ui.theme
 
 import androidx.compose.ui.graphics.Color
 

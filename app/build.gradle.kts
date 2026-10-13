@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.example.anbu"
+    namespace = "com.kghc4232.anbu"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.anbu"
+        applicationId = "com.kghc4232.anbu"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
