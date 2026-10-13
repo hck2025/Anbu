@@ -1,0 +1,807 @@
+# 안부지킴이 알고리즘 + Room 설계 v2.1 (Codex Cloud 개발 기준본)
+
+> 이 문서는 `AGENTS.md`가 지정한 **알고리즘·Room·데이터 복구의 기준 문서**입니다.
+> - 파일명은 `AGENTS.md`와 맞추기 위해 `_v2`를 유지하고, 문서 버전은 **v2.1**입니다.
+> - 이전 판(v2)과 `anbu_v2_addendum.md`는 이 문서에 통합되었습니다. 두 파일은 `docs/archive/`로 옮기고 "superseded"라고 표시하세요.
+> - 구현이 이 문서와 달라져야 하면 **코드를 먼저 바꾸지 말고** Issue에서 승인받은 뒤 이 문서를 수정합니다(`AGENTS.md` 9조, 12조).
+> - 수치와 정책의 확정 상태는 **9장 결정 기록**을 따릅니다. 상태가 `미결`인 항목은 구현 전에 질문해야 합니다.
+> - Android API 동작 중 일부는 작성자가 공식 문서로 확인하지 못했습니다(6장, 9장). Codex Cloud는 외부 문서에 접근하지 못할 수 있으므로, 확인은 사람이 하고 결과를 9장에 기록합니다.
+> - 설계 초안이며 컴파일은 검증하지 않았습니다. 코드 조각은 구현 지침이지 그대로 복사할 소스가 아닙니다.
+
+---
+
+## 0. 변경 이력
+
+| 버전 | 변경 |
+|---|---|
+| v1 | 최초 설계: 고정 임계값 + 개인 적응형 임계값, 단계적 알림 |
+| v2 | 저사양·구형 폰 대응: 모니터링 공백(`monitoring_gap`), 신호 등급(FULL/BASIC/MINIMAL), 마감 시각 알람, 알림 단계의 절대 시각 + 따라잡기, 대기 시간 3/5/10분 |
+| **v2.1** | Codex Cloud 개발용 최신화 (아래 7가지) |
+
+**v2.1 변경 상세**
+
+1. **서비스 생존 추적**(`ServiceAliveTracker`)을 5-3에 통합: CPU 절전으로 하트비트가 늦어진 것을 공백으로 오인하지 않음
+2. **하트비트 주기** 10/25분 → **15/40분** (WorkManager 최소 주기 15분에 맞춤)
+3. **복구 트리거**에 `ALARM` 추가 (SERVICE_START / BOOT / WORKER / ALARM)
+4. **움직임 신호**는 가속도계 상시 폴링을 쓰지 않고 `TYPE_SIGNIFICANT_MOTION`(있을 때만)으로 한정
+5. **알림 권한 없음 정책**(`NOTIFICATION_BLOCKED_POLICY`), **SMS 재시도**, **SMS 이후 사용자 응답(`lateAckAt`)**, **디버그 dry-run** 추가 (5-5, 5-6, 5-11)
+6. 스키마·DataStore 키·DAO 보완 (AlertLog에 `smsAttempts`, `lateAckAt`, resolution 코드 4 추가; DAO 3개 추가; 키 5개 추가). 아직 구현 전이므로 마이그레이션은 필요 없습니다.
+7. **테스트를 3종으로 분류**(자동 JVM / 로컬 계측 / 실기기 수동)하고 ID를 부여했으며, **결정 기록(9장)** 을 신설했습니다.
+
+---
+
+## 1. 전체 구조
+
+```
+[이벤트 수집]            [판정 로직: 순수 Kotlin]           [알림 실행]
+ 화면/잠금/충전/움직임 ──▶ logic/ 순수 함수들        ──▶ 마감 시각 알람 ──▶ 알림 단계(무음→소리→SMS)
+ 걸음 센서(있을 때)       (Clock 주입, android.* 의존 X)    AlarmManager
+        │                        ▲
+        ▼                        │
+   Room: slot_summary / gap_log / monitoring_gap / alert_log / personal_threshold
+   DataStore: 설정, 하트비트, 신호 등급
+
+[안전망] WorkManager 15분 주기(지연될 수 있음) + BOOT_COMPLETED 수신기
+```
+
+- 판정 로직(`logic/`)은 **android.\* 를 import하지 않는 순수 Kotlin**입니다. 단위 테스트가 쉽고, 기록된 로그를 다시 돌려 "고정 vs 적응형" 오프라인 비교 실험에도 재사용합니다.
+- 시간은 `Clock` 인터페이스로 주입합니다. 센서, 알람, 알림, SMS 같은 시스템 의존 부분은 인터페이스(`StepReader`, `AlarmGateway`, `NotificationGateway`, `SmsGateway`)로 분리해 가짜 구현으로 테스트합니다.
+- 시간 단위 계산은 `java.time`을 쓰고 `ZoneId`는 파라미터로 받습니다(minSdk 26 이상 기준, 낮추면 desugaring 필요).
+
+---
+
+## 2. 상수와 설정
+
+### 2-1. Params (logic 패키지)
+
+```kotlin
+object Params {
+    // --- 판정 ---
+    val MIN_THRESHOLD_BY_LEVEL = mapOf(FULL to 180, BASIC to 240, MINIMAL to 360) // 신호가 약할수록 하한 상향
+    const val HARD_CAP_MIN = 720             // 절대 상한 12시간 (학습으로도 넘지 않음)
+    const val MIN_GAP_LOG_MIN = 60           // 이 이상 쉰 구간만 gap으로 기록
+    const val LEARN_WINDOW_DAYS = 28
+    const val FULL_TRUST_SAMPLES = 20        // 이 이상이면 개인 기준 100% 반영
+    const val MIN_SAMPLES_TO_START = 8       // 미만이면 고정 기준만 사용
+    const val PERCENTILE = 0.95
+    const val MARGIN = 1.3
+    const val FEEDBACK_STEP_MIN = 15
+    const val FEEDBACK_MAX_MIN = 90
+    const val FEEDBACK_DECAY_PER_WEEK_MIN = 15
+    const val PASSIVE_STEP_THRESHOLD = 20    // 알림 후 이만큼 걸으면 자동 확인
+    const val IGNORE_AFTER_ALERT_SEC = 10    // 알림 직후 화면 켜짐 무시
+
+    // --- 모니터링 공백 ---
+    const val HEARTBEAT_INTERVAL_MIN = 15    // [v2.1] 10 → 15
+    const val HEARTBEAT_TOLERANCE_MIN = 40   // [v2.1] 25 → 40
+    const val RECOVERY_STEP_MIN = 30         // 공백 중 걸음이 이만큼이면 활동이 있었다고 봄
+    const val GAP_NOTICE_AFTER_MIN = 180     // 공백이 이보다 길면 "감지가 멈췄었어요" 안내 (하루 최대 1회)
+
+    // --- 알림 단계 ---
+    val WAIT_OPTIONS_MIN = listOf(3, 5, 10)  // 1분 옵션 없음
+    const val SOUND_AT_RATIO = 0.5           // 대기 시간의 절반 지점에서 소리 단계
+    const val MAX_ALERTS_PER_DAY = 3
+    const val COOLDOWN_MIN = 60
+    const val DEADLINE_RESCHEDULE_MIN = 10   // 마감 시각이 이만큼 이상 바뀔 때만 알람 재설정
+
+    // --- SMS [v2.1 신규] ---
+    const val SMS_MAX_ATTEMPTS = 2           // 최초 1회 + 재시도 1회
+    const val SMS_RETRY_DELAY_MIN = 5
+    const val TEST_SMS_DAILY_LIMIT = 3
+
+    // --- 저장 부담과 센서 ---
+    const val STEP_FLUSH_INTERVAL_MIN = 5
+    const val INSECURE_LOCK_MIN_SCREEN_ON_SEC = 60 // 잠금 화면이 없는 폰에서 화면 켜짐을 사용으로 인정하는 최소 시간
+    const val STEP_REBOOT_TOLERANCE_MS = 120_000   // [v2.1 신규] 부팅 시각 추정값 허용 오차
+}
+
+enum class NotificationBlockedPolicy { SEND_SMS_AFTER_WAIT, SKIP_AND_WARN }
+val NOTIFICATION_BLOCKED_POLICY = NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT   // D-05 (잠정)
+```
+
+> 위 값의 확정 상태는 9장(D-05, D-07, D-08, D-09, D-13)을 보세요. 값을 바꿀 때는 Issue로 승인받고 이 표와 테스트를 함께 수정합니다.
+
+### 2-2. DataStore 키 (사용자 설정은 Room이 아니라 DataStore)
+
+| 키 | 설명 | 기본값 |
+|---|---|---|
+| baseThresholdMin | 사용자가 고른 기본 기준(3/6/9/12시간 → 분). 학습 전 고정 기준 | 360 |
+| sleepStartMin / sleepEndMin | 수면 시작·종료 (자정 기준 분) | 1380 / 420 |
+| waitMinutes | 본인 확인 대기 시간 (3/5/10) | 3 |
+| guardianName / guardianPhone | 보호자 (전화번호는 숫자만 정규화해 저장) | 빈 값 |
+| pausedUntilTs | 일시정지 종료 시각 (0이면 해제) | 0 |
+| monitoringEnabled | 감지 ON/OFF | false |
+| lastActivityTs | 마지막 활동 시각 | 0 |
+| lastStepRaw / lastBootStamp | 걸음 센서 누적값 / 부팅 시각 추정값 | -1 / 0 |
+| onboardingCompleted | 온보딩 완료 여부 | false |
+| lastHeartbeatTs | 마지막 "살아 있음" 시각 | 0 |
+| signalLevel | FULL / BASIC / MINIMAL | FULL |
+| lockSecure | 화면 잠금 설정 여부 | true |
+| alarmMode | ALARM_CLOCK / EXACT_IDLE (SMS 단계 알람 방식) | ALARM_CLOCK |
+| lastGapNoticeTs | 공백 안내를 마지막으로 띄운 시각 | 0 |
+| **lastScheduledDeadlineTs** [신규] | 마지막으로 예약한 마감 시각 (재예약 판단용) | 0 |
+| **lastSafetyNetRunTs** [신규] | 안전망 작업 마지막 실행 시각 (디버그 표시용) | 0 |
+| **testSmsCountDate / testSmsCountToday** [신규] | 테스트 문자 하루 횟수 제한용 날짜·카운터 | 빈 값 / 0 |
+
+- 읽기는 Flow, 쓰기는 suspend 함수로 제공합니다. enum은 문자열로 저장합니다.
+- 입력 검증: waitMinutes는 3/5/10만, baseThresholdMin은 180~720 범위, 전화번호는 숫자와 하이픈만 허용 후 숫자만 저장.
+
+---
+
+## 3. Room 테이블
+
+### 3-1. Entity
+
+```kotlin
+// 원시 이벤트: 베타 로그 추출용. 배포 빌드(LOG_RAW_EVENTS=false)에서는 저장하지 않음. 14일 보관
+@Entity(tableName = "activity_event", indices = [Index("ts")])
+data class ActivityEvent(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val ts: Long, val type: Int, val value: Int = 0
+)
+object EventType {
+    const val STEP_DELTA = 1; const val UNLOCK = 2; const val SCREEN_ON = 3
+    const val CHARGE_ON = 4;  const val CHARGE_OFF = 5; const val MOTION = 6
+}
+
+// 30분 슬롯 집계: 그래프 및 확장용. 90일 보관
+@Entity(tableName = "slot_summary", primaryKeys = ["dayKey", "slot"])
+data class SlotSummary(
+    val dayKey: Int, val slot: Int, val dayType: Int,   // dayType 0=평일, 1=주말
+    val eventCount: Int, val stepSum: Int
+)
+
+// 활동 사이의 쉬는 구간 (수면 겹침을 뺀 길이). 학습의 핵심 데이터. 56일 보관
+@Entity(tableName = "gap_log", indices = [Index("endTs"), Index("dayType")])
+data class GapLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startTs: Long, val endTs: Long, val gapMin: Int, val dayType: Int,
+    val triggeredAlert: Boolean,   // 이 구간 중 알림이 발생했는지 (학습 제외)
+    val reliable: Boolean          // 모니터링 공백과 겹치면 false (학습 제외)
+)
+
+// 감지가 멈춰 있던(관측하지 못한) 구간. 56일 보관
+@Entity(tableName = "monitoring_gap", indices = [Index("endTs")])
+data class MonitoringGap(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startTs: Long,          // 마지막 하트비트
+    val endTs: Long,            // 복구 시각
+    val reason: Int,            // 0=프로세스 종료 추정, 1=재부팅, 2=권한 철회, 3=시계 변경, 4=알 수 없음
+    val stepEvidence: Int,      // 공백 중 걸음 증가량 (센서 없으면 -1)
+    val recoveredAs: Int        // 0=활동 없음 증거로 시계 유지, 1=활동 증거로 시계 리셋, 2=증거 없음으로 시계 리셋
+)
+
+// 알림 한 건의 전 과정 기록
+@Entity(tableName = "alert_log", indices = [Index("triggeredAt")])
+data class AlertLog(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val triggeredAt: Long,
+    val gapMin: Int, val thresholdMin: Int, val thresholdSource: Int, // 0=고정, 1=개인/혼합
+    val signalLevel: Int,
+    val plannedSoundAt: Long,           // 계획된 소리 단계 시각 (절대 시각)
+    val plannedSmsAt: Long,             // 계획된 SMS 단계 시각 (절대 시각)
+    val stage: Int,                     // 0=무음, 1=소리, 2=SMS 단계
+    val soundAt: Long? = null,          // 실제 소리 단계 실행 시각 (지연 측정용)
+    val smsSentAt: Long? = null,        // 실제 SMS 발송 요청 시각 (지연 측정용)
+    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한없음 3=요청됨(결과 대기)
+    val smsAttempts: Int = 0,           // [신규] SMS 발송 시도 횟수
+    val resolvedAt: Long? = null,
+    val resolution: Int? = null,        // 0=버튼, 1=자동확인, 2=시간초과(SMS), 3=일시정지/해제, 4=알림 차단으로 건너뜀(SKIP_AND_WARN)
+    val lateAckAt: Long? = null,        // [신규] SMS 단계 이후 사용자가 응답한 시각 (학습에는 쓰지 않음)
+    val feedbackReason: Int? = null     // 선택 응답: 0=외출 1=수면 2=폰 방치
+)
+
+@Entity(tableName = "personal_threshold")
+data class PersonalThreshold(
+    @PrimaryKey val dayType: Int,
+    val learnedMin: Int, val sampleCount: Int,
+    val feedbackAdjustMin: Int, val updatedAt: Long
+)
+```
+
+### 3-2. DAO 핵심 쿼리
+
+```kotlin
+@Dao
+interface ActivityDao {
+    @Insert suspend fun insertEvent(e: ActivityEvent)          // LOG_RAW_EVENTS 빌드에서만 호출
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSlotIfAbsent(s: SlotSummary)
+    @Query("UPDATE slot_summary SET eventCount = eventCount + :n, stepSum = stepSum + :steps " +
+           "WHERE dayKey = :dayKey AND slot = :slot")
+    suspend fun bumpSlot(dayKey: Int, slot: Int, n: Int, steps: Int)
+
+    @Insert suspend fun insertGap(g: GapLog)
+    @Query("SELECT gapMin FROM gap_log WHERE dayType = :dayType AND endTs >= :sinceTs " +
+           "AND triggeredAlert = 0 AND reliable = 1 ORDER BY gapMin")
+    suspend fun gapMinutesSince(dayType: Int, sinceTs: Long): List<Int>
+
+    @Insert suspend fun insertMonitoringGap(g: MonitoringGap)
+    @Query("SELECT COUNT(*) FROM monitoring_gap WHERE startTs < :endTs AND endTs > :startTs")
+    suspend fun overlapsMonitoringGap(startTs: Long, endTs: Long): Int
+    @Query("SELECT COALESCE(SUM(endTs - startTs), 0) FROM monitoring_gap WHERE endTs >= :sinceTs")
+    suspend fun unmonitoredMillisSince(sinceTs: Long): Long          // 서비스 생존율 계산용
+
+    @Insert suspend fun insertAlert(a: AlertLog): Long
+    @Update suspend fun updateAlert(a: AlertLog)
+    @Query("SELECT * FROM alert_log WHERE resolvedAt IS NULL ORDER BY triggeredAt DESC LIMIT 1")
+    suspend fun openAlert(): AlertLog?
+    @Query("SELECT * FROM alert_log WHERE id = :id")                                   // [신규]
+    suspend fun getAlert(id: Long): AlertLog?
+    @Query("SELECT COUNT(*) FROM alert_log WHERE triggeredAt >= :ts")                  // [신규] 하루 예산
+    suspend fun countAlertsSince(ts: Long): Int
+    @Query("SELECT MAX(resolvedAt) FROM alert_log WHERE resolvedAt IS NOT NULL")       // [신규] 쿨다운
+    suspend fun lastResolvedAlertTs(): Long?
+
+    @Query("SELECT * FROM personal_threshold WHERE dayType = :dayType")
+    suspend fun threshold(dayType: Int): PersonalThreshold?
+    @Upsert suspend fun saveThreshold(t: PersonalThreshold)         // Room 2.5+ 에서 지원. 안 되면 REPLACE 삽입으로 대체
+
+    @Query("DELETE FROM activity_event WHERE ts < :ts") suspend fun purgeEvents(ts: Long)
+    @Query("DELETE FROM slot_summary WHERE dayKey < :dayKey") suspend fun purgeSlots(dayKey: Int)
+    @Query("DELETE FROM gap_log WHERE endTs < :ts") suspend fun purgeGaps(ts: Long)
+    @Query("DELETE FROM monitoring_gap WHERE endTs < :ts") suspend fun purgeMonitoringGaps(ts: Long)
+}
+```
+
+### 3-3. 스키마 변경 규칙 (AGENTS.md 5조와 연결)
+
+- `AppDatabase`는 `exportSchema = true`이고 스키마 JSON(`app/schemas/`)을 **커밋합니다**.
+- Entity 필드·테이블·인덱스를 바꾸면 스키마 버전을 올리고 JSON을 갱신합니다. **스키마 변경은 사전 승인이 필요합니다.**
+- 마이그레이션 정책은 D-15를 따릅니다: 첫 베타 배포 전까지는 `fallbackToDestructiveMigration`을 허용하되 코드에 "배포 전 제거" TODO를 남기고, 베타 배포 이후에는 정식 `Migration`이 필수입니다.
+- 사용자 데이터를 삭제하는 변경은 승인 없이 하지 않습니다.
+- 보관 기간이 지난 데이터 정리는 `weeklyMaintenance`(5-8)에서만 합니다.
+
+---
+
+## 4. 기기 신호 등급과 센서 폴백
+
+앱 최초 실행과 앱 업데이트 후, 이 기기가 쓸 수 있는 신호를 판별해 저장합니다.
+
+```
+detectSignalLevel(hasStep, hasMotion, lockSecure):      // 순수 함수, 단위 테스트
+    if hasStep:                       return FULL
+    else if hasMotion or lockSecure:  return BASIC
+    else:                             return MINIMAL
+```
+
+- 센서 조회(안드로이드): `hasStep = TYPE_STEP_COUNTER 존재`, `hasMotion = TYPE_SIGNIFICANT_MOTION 존재`, `lockSecure = KeyguardManager.isDeviceSecure`.
+- **움직임 신호는 `TYPE_SIGNIFICANT_MOTION`(트리거 센서, 한 번 발생하면 해제되므로 재등록)만 씁니다.** 가속도계를 상시 폴링하지 않습니다(저사양·배터리). 해당 센서가 없으면 움직임 신호 없이 진행합니다.
+
+| 등급 | 쓰는 신호 | 임계값 하한 | 사용자에게 보이는 것 |
+|---|---|---|---|
+| FULL | 걸음, 잠금 해제, 충전, 움직임 | 3시간 | 설정 화면 "감지 정확도: 높음" |
+| BASIC | 잠금 해제, 충전, 움직임(가능 시) | 4시간 | "보통" |
+| MINIMAL | 잠금 해제, 충전 | 6시간 | "낮음. 휴대폰을 자주 사용할 때 더 정확해요" |
+
+### 잠금 화면이 없는 폰
+
+잠금 화면이 없으면 "잠금 해제"가 화면 켜짐과 구분되지 않습니다. 알림이나 전화로 화면이 켜져도 활동으로 잡히는 문제를 막기 위해:
+
+```
+shouldCountScreenOffAsUnlock(lockSecure, screenOnDurationMs):     // 순수 함수
+    return lockSecure == false and screenOnDurationMs >= INSECURE_LOCK_MIN_SCREEN_ON_SEC * 1000
+```
+
+- 60초 기준은 **검증되지 않은 가정**(D-07)입니다. 베타에서 확인하세요.
+- 걸음 센서가 없는 폰은 정확도가 떨어진다는 점을 앱 설명과 보고서의 한계 항목에 적습니다.
+
+---
+
+## 5. 의사코드
+
+### 5-1. 이벤트 수신 [v2.1 정리]
+
+수집 서비스의 수신기들이 `onSignal`을 호출하고, 활동으로 인정된 이벤트만 `onActivity`로 넘어갑니다.
+
+```
+// 메모리 버퍼 (프로세스 안에만 존재)
+stepBuffer = 0; eventBufferCount = 0; lastFlushTs = now; screenOnStart = 0
+
+onSignal(type, value, now):
+    if type == SCREEN_ON:
+        screenOnStart = now                  // 활동으로 인정하지 않음 (알림·전화로도 켜짐)
+        return
+    if type == SCREEN_OFF:
+        if shouldCountScreenOffAsUnlock(lockSecure, now - screenOnStart)
+           and (screenOnStart - lastAlertPostedAt) >= IGNORE_AFTER_ALERT_SEC * 1000:
+            onActivity(UNLOCK, 0, now)       // 잠금 화면이 없는 폰의 대체 규칙
+        flush(now)                           // 화면이 꺼질 때 저장
+        return
+    if type == USER_PRESENT: type = UNLOCK   // 잠금 화면이 있는 폰의 잠금 해제
+    onActivity(type, value, now)
+
+onActivity(type, value, now):
+    isActivity = type in (UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF) or (type == STEP_DELTA and value > 0)
+    if not isActivity: return
+
+    if LOG_RAW_EVENTS: insertEvent(ts=now, type, value)        // 베타 빌드에서만
+
+    eventBufferCount += 1
+    if type == STEP_DELTA: stepBuffer += value                 // 즉시 DB에 쓰지 않음
+
+    closeGap(now)                                              // 5-10
+    lastActivityTs = now                                       // 메모리 즉시 갱신, DataStore 저장은 flush 때
+    ActivityObserver.onActivity(type, value, now)              // 수동 확인과 마감 재계산 훅 (아래)
+    if now - lastFlushTs >= STEP_FLUSH_INTERVAL_MIN minutes: flush(now)   // 타이머가 아니라 이벤트 수신 시점에 검사
+
+flush(now):
+    bumpSlot(dayKey(now), slotOf(now), eventBufferCount, stepBuffer)      // 없으면 insertSlotIfAbsent 먼저
+    save(lastActivityTs, lastStepRaw, lastHeartbeatTs = now)
+    stepBuffer = 0; eventBufferCount = 0; lastFlushTs = now
+
+// 서비스 onDestroy에서도 flush 호출
+
+// ActivityObserver 구현 (AlertCoordinator)
+onActivity(type, value, now):
+    maybeRescheduleDeadline(now)                               // 5-4
+    open = openAlert()
+    if open == null: return
+    if type == UNLOCK:
+        resolveAlert(open, AUTO_PASSIVE, now)                  // 5-6
+    else if type == STEP_DELTA:
+        stepsSinceAlert += value
+        if stepsSinceAlert >= PASSIVE_STEP_THRESHOLD: resolveAlert(open, AUTO_PASSIVE, now)
+    // CHARGE_*, MOTION은 수동 확인으로 인정하지 않는다 (알림 응답이 아닌 우연일 수 있음).
+    // 이 규칙은 PASSIVE_CONFIRM_TYPES 상수 한 곳에 둔다.
+```
+
+- 프로세스가 죽으면 버퍼(최대 5분치)가 사라질 수 있습니다. 슬롯 집계는 그래프용이라 허용합니다. 마지막 활동 시각은 메모리에서 즉시 갱신하되 DataStore 저장은 flush와 서비스 종료 시점에 합니다.
+- 수동 확인은 flush를 기다리지 않고 바로 실행됩니다.
+
+### 5-2. 걸음 센서 처리 (재부팅 대응) [v2.1 변경]
+
+```
+isRebooted(bootStampNow, lastBootStamp, toleranceMs):     // 순수 함수
+    return lastBootStamp != 0 and abs(bootStampNow - lastBootStamp) > toleranceMs
+
+stepDelta(raw, lastRaw, rebooted):                         // 순수 함수
+    if lastRaw < 0: return 0                               // 첫 기준값
+    if rebooted or raw < lastRaw: return raw               // 재부팅으로 센서 값이 초기화됨
+    return raw - lastRaw
+
+onStepCounter(rawSinceBoot, now):
+    bootStamp = System.currentTimeMillis() - SystemClock.elapsedRealtime()   // 부팅 시각 추정값
+    rebooted = isRebooted(bootStamp, lastBootStamp, STEP_REBOOT_TOLERANCE_MS)
+    delta = stepDelta(rawSinceBoot, lastStepRaw, rebooted)
+    lastStepRaw = rawSinceBoot; lastBootStamp = bootStamp
+    if delta > 0: onActivity(STEP_DELTA, delta, now)
+```
+
+- 센서에 배치(batch) 지연(`maxReportLatencyUs`)을 주면 깨어나는 횟수가 줄어듭니다. 기기마다 가능한 범위가 다르므로 상수로 두고 실측합니다.
+
+### 5-3. 하트비트와 공백 복구 [v2.1 변경: 서비스 생존 추적, ALARM 트리거]
+
+서비스가 살아 있을 때 하트비트를 기록합니다. 하트비트는 (a) `flush` 때, (b) 서비스 시작 때, (c) WorkManager 15분 작업 때 기록됩니다.
+
+`ServiceAliveTracker`는 **프로세스 메모리에만 있는** 값입니다: `aliveSince`(서비스 `onCreate`가 끝난 시각, 서비스가 종료되면 0).
+
+```
+recoverIfNeeded(now, trigger):          // trigger: SERVICE_START / BOOT / WORKER / ALARM
+    last = lastHeartbeatTs
+    if last == 0: heartbeat(now); return                            // 최초 실행
+
+    if now < last:                                                   // 사용자가 시간을 뒤로 돌림
+        insertMonitoringGap(last, now, reason=시계변경, stepEvidence=-1, recoveredAs=증거없음으로리셋)
+        lastActivityTs = now; heartbeat(now); rescheduleDeadline(now); return
+
+    if now - last <= HEARTBEAT_TOLERANCE_MIN: heartbeat(now); return   // 정상
+
+    // [v2.1] 서비스가 중단 없이 살아 있었다면 공백이 아니다
+    // (CPU 절전으로 하트비트 기록이 늦어졌을 뿐)
+    if trigger in (WORKER, ALARM) and ServiceAliveTracker.aliveSince != 0:
+        heartbeat(now); return
+    // SERVICE_START와 BOOT는 항상 시간 기준으로 판정한다 (새 프로세스이므로 aliveSince == 0)
+
+    // ---- 여기부터 공백 구간 [last, now] ----
+    reason = if trigger == BOOT: 재부팅 else 프로세스종료추정
+    steps = -1
+    if signalLevel == FULL:
+        raw = StepReader.readOnce(timeoutMs)          // 센서 누적값은 앱이 죽어도 계속 증가
+        if raw != null:
+            steps = stepDelta(raw, lastStepRaw, isRebooted(...)); lastStepRaw = raw
+
+    recovery = decideRecovery(steps, signalLevel)     // 순수 함수
+    switch recovery:
+        활동증거로리셋:       lastActivityTs = now     // steps >= RECOVERY_STEP_MIN
+        활동없음증거로유지:   // lastActivityTs 그대로. 공백도 무활동으로 계산 (안전 우선)
+        증거없음으로리셋:     lastActivityTs = now     // 센서 없음 → 알 수 없으니 오탐 방지를 위해 리셋
+
+    insertMonitoringGap(last, now, reason, steps, recovery)
+    heartbeat(now)
+    rescheduleDeadline(now)                           // 알람은 재부팅 시 사라지므로 반드시 재설정
+    reconcileOpenAlerts(now)                          // 5-5
+
+    if (now - last) >= GAP_NOTICE_AFTER_MIN and now - lastGapNoticeTs > 24h:
+        postQuietNotice("안부 감지가 잠시 멈췄었어요")  // 하루 1회, 소리 없음
+        lastGapNoticeTs = now
+```
+
+**서비스 `onCreate` 순서**: (1) 채널 확인과 `startForeground` → (2) `recoverIfNeeded(SERVICE_START)` → (3) `ServiceAliveTracker.aliveSince = now` → (4) 하트비트 기록 → (5) 수집 리스너 등록. `onDestroy`에서 `aliveSince = 0`.
+
+**정책의 의도와 한계**
+- 걸음 센서가 있고 걸음이 하나도 없었으면 공백도 무활동으로 계산합니다. 서비스가 죽은 순간 쓰러진 경우를 놓치지 않으려는 안전 방향입니다.
+- 센서가 없으면 증거가 없으므로 시계를 리셋합니다. **이 경우 서비스가 죽은 채 이상 상황이 생기면 늦게 발견될 수 있습니다.** 이 한계는 앱 설명과 보고서에 적습니다.
+- 공백과 겹친 gap은 `reliable = false`로 저장되어 학습에서 빠집니다.
+- 백그라운드에서 서비스를 시작할 수 없는 경우(Android 12 이상 제한)에는 서비스를 되살리지 못합니다. 조용한 알림 "안부 감지가 멈췄어요. 눌러서 다시 켜 주세요"를 하루 한 번만 띄우고, 사용자가 앱을 열면 복구됩니다.
+
+### 5-4. 판정: 주기 폴링 대신 마감 시각 알람
+
+Doze 중에는 WorkManager가 몇 시간씩 늦어질 수 있어서(폰이 가만히 놓인 상황, 즉 이 앱이 감지하려는 바로 그 상황), 판정을 폴링에 맡기지 않습니다. **무활동이 임계값에 도달하는 시각에 알람을 걸어 둡니다.**
+
+```
+computeDeadline(lastActivity, thresholdMin, sleepStartMin, sleepEndMin, zone):   // 순수 함수
+    t = lastActivity + thresholdMin
+    repeat up to 4 times:                                   // 수면 시간을 건너뛰며 수렴
+        overlap = sleepOverlapMinutes(lastActivity, t, ...)
+        newT = lastActivity + thresholdMin + overlap
+        if newT == t: break
+        t = newT
+    return t
+
+rescheduleDeadline(now):
+    if not monitoringEnabled or now < pausedUntilTs: cancelDeadlineAlarm(); return
+    th = computeThreshold(dayTypeOf(now))
+    deadline = computeDeadline(lastActivityTs, th.minutes, ...)
+    scheduleDeadline(deadline)
+    lastScheduledDeadlineTs = deadline
+
+scheduleDeadline(at):
+    if canScheduleExactAlarms: setExactAndAllowWhileIdle(at, DEADLINE_INTENT)
+    else:                      setAndAllowWhileIdle(at, DEADLINE_INTENT)    // 지연 가능. 사용한 방식을 로그와 설정 화면에 표시
+
+maybeRescheduleDeadline(now):                               // 활동 이벤트마다 호출
+    newDeadline = computeDeadline(now, threshold ...)
+    if abs(newDeadline - lastScheduledDeadlineTs) >= DEADLINE_RESCHEDULE_MIN minutes:
+        rescheduleDeadline(now)
+
+onDeadline(now):                                            // 마감 알람 수신 (BroadcastReceiver, goAsync 사용)
+    recoverIfNeeded(now, ALARM)
+    if not monitoringEnabled or now < pausedUntilTs or isInSleepWindow(now): rescheduleDeadline(now); return
+    if openAlert() != null: return
+
+    gap = minutesBetween(lastActivityTs, now) - sleepOverlapMinutes(lastActivityTs, now)
+    th = computeThreshold(dayTypeOf(now))
+    if gap >= th.minutes: startAlertLadder(gap, th, now)
+    else: rescheduleDeadline(now)                           // 아직 덜 됐으면 다시 마감 계산
+```
+
+- 임계값이 바뀌는 때(설정 변경, 주간 재계산, 일시정지 해제)와 **재부팅 직후**에도 `rescheduleDeadline()`을 호출합니다. 알람은 재부팅하면 사라집니다.
+- WorkManager 15분 주기 작업은 **안전망**으로만 둡니다. 실행되면 `recoverIfNeeded(WORKER)`, `reconcileOpenAlerts`, 마감 알람 존재 여부 확인, 서비스 생존 확인을 합니다.
+- 정확한 알람 권한 처리는 D-03을 따릅니다.
+
+### 5-5. 알림 단계: 절대 시각 + 따라잡기 [v2.1 변경: 알림 차단 정책, SMS 재시도]
+
+```
+startAlertLadder(gap, th, now):
+    if not canStartAlert(alertsToday(), lastResolvedAlertTs(), now): return    // 하루 MAX_ALERTS_PER_DAY, COOLDOWN_MIN
+
+    notificationsAllowed = areNotificationsEnabled()
+    if not notificationsAllowed and NOTIFICATION_BLOCKED_POLICY == SKIP_AND_WARN:
+        insertAlert(..., resolvedAt=now, resolution=알림차단으로건너뜀)   // 사용자에게 물을 수 없으므로 건너뛴다. 홈에 경고 표시(P9)
+        return
+    // SEND_SMS_AFTER_WAIT(기본)이면 알림은 보이지 않지만 계획대로 진행해 SMS 단계까지 간다 (안전 우선)
+
+    wait = waitMinutes                                       // 3, 5, 10 중 하나
+    plan = planLadder(now, wait)                             // plannedSoundAt = now + wait*SOUND_AT_RATIO, plannedSmsAt = now + wait
+    id = insertAlert(triggeredAt=now, gapMin=gap, thresholdMin=th.minutes, thresholdSource=th.source,
+                     signalLevel=signalLevel, plannedSoundAt=plan.sound, plannedSmsAt=plan.sms, stage=0)
+
+    postNotification(silent, action="괜찮아요")              // 단계 0
+    scheduleStageAlarms(id, plan.sound, plan.sms)
+
+scheduleStageAlarms(id, soundAt, smsAt):
+    if alarmMode == ALARM_CLOCK:
+        setAlarmClock(smsAt, showIntent)                     // SMS 단계는 절전 제한을 받지 않는 방식 (공식 문서 확인, D-04)
+        scheduleSound(id, soundAt)                           // 정확한 알람 가능하면 setExactAndAllowWhileIdle, 아니면 setAndAllowWhileIdle
+    else:
+        scheduleSound(id, soundAt); setExactAndAllowWhileIdle(smsAt, SMS_INTENT)
+    // API 31+에서 정확한 알람 권한이 없으면 부정확 알람으로 대체하고 지연 가능성을 기록한다
+
+reconcileOpenAlerts(now):                                    // 단계 알람 수신, 부팅, WorkManager, 앱 시작, 이벤트 수신 때마다 호출
+    a = openAlert(); if a == null: return
+    actions = reconcile(a.stage, a.plannedSoundAt, a.plannedSmsAt, now)      // 순수 함수: 지난 단계를 순서대로 반환
+    for action in actions: execute(action)                   // EscalateToSound, SendSms
+
+escalateToSound(a, now):
+    postNotification(sound, action="괜찮아요")
+    update a: stage=1, soundAt=now
+
+sendGuardianSms(a, now):
+    if a.resolvedAt != null: return
+    result = SmsGateway.send(guardianPhone, message)         // 디버그 기본은 DryRun, 5-11
+    update a: stage=2, smsSentAt=now, smsResult=요청됨, smsAttempts=1, resolution=시간초과(SMS), resolvedAt=now
+    // 전송 결과는 sentIntent 수신 시 onSmsResult로 갱신한다
+    if result가 즉시 실패(권한 없음 등): onSmsResult(a.id, 실패/권한없음, now)
+
+onSmsResult(alertId, result, now):
+    update alert.smsResult = result                          // 0 성공 / 1 실패 / 2 권한없음
+    if result == 성공: return
+    showLocalFailureNotice()                                 // "보호자에게 문자를 보내지 못했어요" (조용히 실패하지 않기)
+    a = getAlert(alertId)
+    if result != 권한없음 and a.smsAttempts < SMS_MAX_ATTEMPTS and a.lateAckAt == null:
+        scheduleSmsRetry(alertId, now + SMS_RETRY_DELAY_MIN minutes)
+
+retrySms(alertId, now):
+    a = getAlert(alertId); if a.lateAckAt != null: return    // 이미 사용자가 응답했으면 재시도하지 않음
+    SmsGateway.send(...); update a: smsAttempts += 1, smsSentAt=now, smsResult=요청됨
+```
+
+- 알람을 **상대 타이머가 아니라 저장된 절대 시각**으로 관리하므로, 알람이 늦거나 재부팅이 끼어도 단계가 순서대로 복구됩니다.
+- SMS가 예정보다 크게 늦어도 **안전을 위해 그대로 보냅니다.** 지연은 `smsSentAt - plannedSmsAt`으로 기록해 베타 지표에 씁니다.
+- 알림 소리/중요도 채널 설정은 생성 후 앱이 바꿀 수 없으므로 출시 전에 확정합니다(D-18).
+
+### 5-6. 응답과 학습
+
+```
+resolveAlert(alert, resolution, now):                        // resolution: 버튼 / 자동확인
+    if alert.resolvedAt != null: return                      // 중복 호출 무시
+    cancelStageAlarms(alert); dismissNotification()
+    update alert: resolvedAt = now, resolution = resolution
+    rescheduleDeadline(now)
+
+    // 소리 단계 이전에 사용자가 스스로 응답 = 오탐 가능성 → 임계값을 조금 올린다
+    if alert.stage <= 1:
+        t = personal_threshold(dayType(alert.triggeredAt))
+        t.feedbackAdjustMin = applyFeedback(t.feedbackAdjustMin)         // +FEEDBACK_STEP_MIN, 최대 FEEDBACK_MAX_MIN
+        save(t)
+    // SMS 단계(stage 2)까지 간 사례는 임계값을 올리지도 낮추지도 않는다 (안전 우선)
+
+onLateAck(alertId, now):                                     // SMS 단계 이후 사용자가 CheckIn 화면에서 응답
+    update alert: lateAckAt = now
+    cancelSmsRetry(alertId); dismissNotification()
+    rescheduleDeadline(now)
+    // 학습에 쓰지 않는다. 보호자에게 정정 문자를 보낼지는 D-16(미결)이며 구현하지 않는다.
+```
+
+- 학습이 점점 둔감해지는 문제는 주간 감쇠(5-8)로 막습니다.
+
+### 5-7. 임계값 계산
+
+```
+computeThreshold(baseThresholdMin, samples, feedbackAdjustMin, signalLevel):    // 순수 함수
+    floor = MIN_THRESHOLD_BY_LEVEL[signalLevel]
+    n = samples.size                                        // gapMinutesSince(): reliable=1, triggeredAlert=0 만
+
+    if n < MIN_SAMPLES_TO_START:
+        return Threshold(clamp(baseThresholdMin, floor, HARD_CAP_MIN), source = 고정)
+
+    p = percentile(samples, PERCENTILE)
+    personal = p * MARGIN + feedbackAdjustMin
+    w = min(1.0, n / FULL_TRUST_SAMPLES)                    // 데이터가 쌓일수록 개인 기준 비중↑
+    blended = w * personal + (1 - w) * baseThresholdMin
+    return Threshold(clamp(blended, floor, HARD_CAP_MIN), source = 개인/혼합)
+
+percentile(sortedList, p):
+    idx = ceil(p * n) - 1
+    return sortedList[clamp(idx, 0, n - 1)]
+```
+
+- 학습은 임계값을 높일 수도 낮출 수도 있지만, 항상 등급별 하한과 12시간 상한 안에서만 움직입니다.
+
+### 5-8. 주간 정리
+
+```
+weeklyMaintenance(now):
+    for dayType in (0, 1):
+        t = personal_threshold(dayType)
+        t.feedbackAdjustMin = decayFeedback(t.feedbackAdjustMin)      // 0 아래로 내려가지 않음
+        t.learnedMin = recomputeLearned(dayType); t.sampleCount = ...
+        save(t)
+    purgeEvents(now - 14 days); purgeSlots(now - 90 days)
+    purgeGaps(now - 56 days);   purgeMonitoringGaps(now - 56 days)
+    rescheduleDeadline(now)
+```
+
+### 5-9. 수면 겹침 계산 (자정 걸침 주의, 단위 테스트 필수)
+
+```
+sleepOverlapMinutes(startTs, endTs, sleepStartMin, sleepEndMin, zone):
+    total = 0
+    for each calendar day D touched by [startTs, endTs]:
+        sleepStart = D at sleepStartMin
+        sleepEnd   = D at sleepEndMin
+        if sleepEndMin <= sleepStartMin: sleepEnd += 1 day      // 예: 23:00~07:00은 자정을 넘음
+        total += overlap([startTs, endTs], [sleepStart, sleepEnd])
+    return total
+```
+
+### 5-10. gap 기록
+
+```
+closeGap(now):
+    gap = minutesBetween(lastActivityTs, now) - sleepOverlapMinutes(lastActivityTs, now)
+    if gap >= MIN_GAP_LOG_MIN:
+        reliable = (overlapsMonitoringGap(lastActivityTs, now) == 0)
+        insertGap(GapLog(start=lastActivityTs, end=now, gapMin=gap, dayType=dayTypeOf(now),
+                         triggeredAlert=(openAlert() != null), reliable=reliable))
+```
+
+- `dayTypeOf`: 토·일은 주말(1), 나머지는 평일(0). 공휴일 처리는 D-12(보류)입니다.
+
+### 5-11. [신규] 디버그 전용 도구와 안전장치
+
+`BuildConfig.DEBUG`일 때만 존재합니다. 릴리스 빌드에는 포함되지 않거나 비활성입니다.
+
+- **SMS dry-run 기본값**: 디버그 빌드의 기본 `SmsGateway`는 `DryRunSmsGateway`(실제 발송 없이 로그와 알림만)입니다. 실제 발송은 디버그 화면의 스위치를 명시적으로 켠 경우에만 하며, 스위치는 앱을 다시 시작하면 꺼짐으로 돌아갑니다. 자동 테스트와 CI에서는 실제 SMS를 절대 보내지 않습니다.
+- **값 덮어쓰기**: 무활동 임계값(분)과 알림 대기 시간(초)을 디버그 빌드에서만 덮어쓸 수 있습니다.
+- **디버그 화면 라우트(`debug`)**: 신호 등급, 서비스 실행 여부, `lastActivityTs`, `lastHeartbeatTs`, `aliveSince`, 버퍼 이벤트 수, 최근 `gap_log`·`monitoring_gap`·`alert_log`, 마감 알람 예약 상태(시각과 사용한 방식), 서비스 시작·종료·flush·하트비트·공백 시뮬레이션·"마감 알람 지금 실행" 버튼.
+- 로그에 보호자 번호 전체나 걸음 수 원본을 출력하지 않습니다.
+
+---
+
+## 6. OS 버전별 분기
+
+> "확인 상태"가 `미확인`인 항목은 구현 전에 사람이 공식 문서(developer.android.com)로 확인하고 결과를 9장에 기록합니다.
+
+| 항목 | 분기 | 앱에서 할 일 | 확인 상태 |
+|---|---|---|---|
+| 걸음 수 런타임 권한(ACTIVITY_RECOGNITION) | API 29 이상 | 29 미만이면 **온보딩 걸음 단계 건너뛰기** | 미확인 |
+| 알림 런타임 권한(POST_NOTIFICATIONS) | API 33 이상 | 33 미만이면 **온보딩 알림 단계 건너뛰기** | 미확인 |
+| 문자 권한(SEND_SMS) | 런타임 권한 (API 23 이상) | 온보딩 문자 단계 유지. 스토어 정책은 D-06 | 미확인 |
+| 정확한 알람 권한 | API 31 이상에서 제한, 이후 버전에서 기본 부여 여부 변동 | 권한 없으면 안내 + 부정확 알람 대체 (D-03) | 미확인 |
+| Doze, 절전 대응 알람 | API 23 이상 | minSdk 23 미만은 지원하지 않는 것을 권장 | 미확인 |
+| 알림 채널 | API 26 이상 | 포그라운드 알림은 최소 중요도 채널 | 미확인 |
+| 포그라운드 서비스 종류 지정 | API 34 이상 | 종류와 필요 권한 선언 (D-02) | 미확인 |
+| 백그라운드에서 포그라운드 서비스 시작 제한 | API 31 이상 | 재시작은 허용되는 경로로, 실패 시 안내 알림 | 미확인 |
+| SmsManager 획득 방식 | API 31부터 `getSystemService` | 버전별 분기 | 미확인 |
+| 화면 켜짐·잠금 해제·전원 브로드캐스트 | 매니페스트 등록 불가 | 서비스에서 동적 등록 | 미확인 |
+| 알림 트램펄린 제한 | API 31 이상 | `contentIntent`는 Activity를 직접 지정 | 미확인 |
+| 전체 화면 알림(Full-screen intent) | API 34 이상 제한 | **이번 구현에서는 사용하지 않음** | 미확인 |
+
+- 온보딩 진행 표시(`1 / 3`)와 환영 화면의 "설정할 3가지" 카드는 **기기별 실제 단계 수**로 바꿉니다. 구형 폰에서는 `1 / 1`이 될 수 있습니다.
+
+### 화면 시안과 연결되는 변경
+
+| 화면 | 변경 |
+|---|---|
+| 감지 설정 | 대기 시간 칩 **3분 / 5분 / 10분** |
+| 설정 메인 | "감지 정확도" 행 (높음/보통/낮음) |
+| 홈 | 상태 4가지: 정상 / 꺼짐 / 일시정지 / 감지 중단(공백) |
+| 온보딩 | 기기별 단계 수에 맞는 진행 표시 |
+
+---
+
+## 7. 테스트와 QA 계획
+
+### 7-0. 상태 표기 규칙
+
+모든 검증 결과는 다음 네 가지 중 하나로 표기합니다. 실제로 수행하지 않은 것을 `PASSED`로 쓰지 않습니다.
+
+| 상태 | 의미 |
+|---|---|
+| `PASSED` | 명령 또는 시험을 실제로 수행했고 성공 |
+| `FAILED` | 수행했고 실패 (원인 기록) |
+| `NOT_RUN` | 수행하지 못함 (이유 기록) |
+| `MANUAL_REQUIRED` | 에뮬레이터/실기기에서 사람이 해야 함. Cloud에서는 완료로 표시할 수 없음 |
+
+### 7-1. 자동 단위 테스트 (JVM, Codex Cloud/CI에서 실행)
+
+`./gradlew testDebugUnitTest`로 실행합니다. 시간대는 `Asia/Seoul`로 고정합니다.
+
+| ID | 대상 | 확인 내용 |
+|---|---|---|
+| UT-01 | sleepOverlapMinutes | 자정 걸침, 24시간 이상 구간, 수면 겹침 없음 |
+| UT-02 | computeDeadline | 수면 시간을 건너뛰어 기상 이후로 밀림, 반복 수렴, 수면 없으면 단순 합 |
+| UT-03 | computeThreshold | 샘플 8개 미만→고정, 20개 이상→개인, 하한·12시간 상한 clamp, 등급별 하한 |
+| UT-04 | percentile | 경계값 |
+| UT-05 | stepDelta / isRebooted | 재부팅 경계, 첫 기준값, 센서 값 감소 |
+| UT-06 | detectSignalLevel | 세 등급 분기 |
+| UT-07 | shouldCountScreenOffAsUnlock | 잠금 있음/없음, 60초 경계 |
+| UT-08 | RecoveryPlanner / decideRecovery | 정상 범위, 시계 뒤로, 공백+걸음 많음/없음/센서 없음, WORKER·ALARM+서비스 생존, SERVICE_START·BOOT는 시간 기준 |
+| UT-09 | planLadder / reconcile | 소리 이전, 소리와 SMS 사이, 알람이 한참 늦게 와 두 단계를 따라잡기 |
+| UT-10 | canStartAlert | 하루 예산, 쿨다운 |
+| UT-11 | applyFeedback / decayFeedback | 상한 90분, 0 아래로 내려가지 않음 |
+| UT-12 | AlertCoordinator(가짜 Gateway) | 시작/예산/쿨다운/열린 알림, 버튼 해결, 수동 확인(UNLOCK, 걸음 19 vs 20, 충전·움직임 불인정), stage 2는 학습 제외, 중복 해결 무시, 알림 차단 정책 두 가지, SMS 결과별 기록, 재시도 한도, lateAck |
+| UT-13 | DeadlineScheduler | 감지 꺼짐·일시정지면 취소, 10분 미만 변화는 재설정 안 함 |
+| UT-14 | SettingsRepository 검증 | 대기 시간 3/5/10, 기준 시간 범위, 전화번호 정규화 |
+| UT-15 | onboardingSteps(sdkInt) | API 29·33 경계 |
+| UT-16 | CheckInViewModel | 남은 시간 계산, 해결된 알림·시간 초과 알림, 열린 알림 없음 |
+| UT-17 | 테스트 문자 | 하루 3회 제한, 번호 없음 거부 |
+
+### 7-2. Room 계측 테스트 (로컬 에뮬레이터, 기본 `MANUAL_REQUIRED`)
+
+| ID | 확인 내용 |
+|---|---|
+| IT-01 | `gapMinutesSince`가 reliable=0, triggeredAlert=1을 제외 / `openAlert` / `overlapsMonitoringGap` 경계 / `countAlertsSince` |
+| IT-02 | 스키마 export JSON 생성과 버전 확인 |
+
+- in-memory Room을 쓰는 `androidTest`는 에뮬레이터가 필요하므로 Cloud에서 실행되지 않습니다. JVM에서 돌리려면 Robolectric 같은 의존성이 필요하며 **승인 사항**입니다(D-11).
+
+### 7-3. 실기기 수동 시험 (모두 `MANUAL_REQUIRED`)
+
+| ID | 시나리오 | 방법 | 기대 결과 | 기록할 것 |
+|---|---|---|---|---|
+| MT-01 | 서비스 강제 종료 | `adb shell am force-stop <패키지>` 후 앱 재실행 | 공백 기록, 활동 시계가 정책대로 처리됨 | 복구 시각, recoveredAs |
+| MT-02 | 재부팅 | 서비스 켠 채 재부팅 | 부팅 수신기 동작, 공백 reason=재부팅, 알람 재설정 | 서비스 재시작 성공 여부 |
+| MT-03 | 화면 끈 채 방치 | 충전 없이 8시간 이상 | 마감 알람이 제때 울림 | **plannedSmsAt 대비 실제 지연(분)** |
+| MT-04 | 강제 Doze | `adb shell dumpsys deviceidle force-idle` 후 알람 대기 | 알람 방식별 지연 비교 | 방식별 지연 |
+| MT-05 | 절전 모드 ON | 시스템 절전 켠 채 방치 | 서비스 생존 여부 | 공백 횟수 |
+| MT-06 | 배터리 최적화 ON/OFF | 앱의 최적화 제외 전후 비교 | 제외하면 생존율 개선 여부 | 서비스 생존율 |
+| MT-07 | 알림 권한 해제 | 설정에서 알림 끄고 알림 단계 진행 | 정책(D-05)대로 동작 | 동작 확인 |
+| MT-08 | SMS 권한 해제 | 권한 철회 후 SMS 단계 | 실패 알림 표시 | 실패 처리 확인 |
+| MT-09 | 비행기 모드 / SIM 없음 | 해당 상태에서 SMS 단계 | 실패 알림, 1회 재시도 | 결과 코드 |
+| MT-10 | 저사양 에뮬레이터 | 가장 낮은 minSdk, RAM 1~2GB | 크래시 없이 동작 | 메모리, 반응 |
+| MT-11 | 제조사가 다른 폰 | 삼성 외 다른 제조사 또는 구형 폰 | 기기별 차이 기록 | 기기별 생존율 |
+| MT-12 | 큰 글꼴 | 시스템 글꼴 크기 최대 + 앱 화면 전부 | 글자 잘림·버튼 가림 없음 | 스크린샷 |
+| MT-13 | 첫 실행 흐름 | 앱 삭제 후 재설치 | 환영→온보딩→홈, 재실행 시 홈 직행 | |
+| MT-14 | 실제 SMS 수신 | SIM 폰, 보호자 번호에 본인 번호, 디버그 실제 발송 스위치 ON | 문자 수신, 개인정보 미포함 | 수신 내용 |
+
+> `adb shell dumpsys deviceidle ...`, `dumpsys alarm` 등은 기기·Android 버전에 따라 출력이 다릅니다. 동작하지 않으면 공식 문서의 Doze 테스트 항목을 확인하세요.
+
+### 7-4. 베타 지표 (검증 15% 항목용)
+
+| 지표 | 계산 |
+|---|---|
+| 서비스 생존율 | `1 - (monitoring_gap 합계 / 전체 사용 시간)` (기기별) |
+| 알림 지연 시간 | `smsSentAt - plannedSmsAt` 분포 (알람 방식별, 기기별) |
+| 소리 단계 지연 | `soundAt - plannedSoundAt` |
+| SMS 성공률 | 성공 / 전체 시도 |
+| 주당 오탐 횟수 | 소리 단계 이전에 응답된 알림 수 / 주 |
+| 사용자 개입 비율 | 버튼 응답 vs 자동 확인 |
+| 설문 | 알림이 귀찮았는지, 계속 쓰고 싶은지, 화면 이해도 |
+
+- 로그 수집은 참가자의 **동의를 받고**, 기기에서 파일로 추출해 사용하며 서버로 자동 전송하지 않습니다.
+- 오프라인 replay로 "고정 vs 적응형 임계값"을 같은 로그에 적용해 비교합니다. 실제 응급 상황 데이터는 없으므로 이상 탐지 성능은 연출 시나리오 기준이라고 보고서에 명시합니다.
+
+---
+
+## 8. 구현 순서
+
+구현 단위(WP)와 Issue 본문은 `docs/anbu_android_studio_setup_and_prompts.md`에 있습니다. 이 문서의 절과의 대응은 다음과 같습니다.
+
+| WP | 내용 | 이 문서 |
+|---|---|---|
+| WP-06 | Room, DataStore, Repository | 2, 3장 |
+| WP-07 | 판정 순수 로직과 단위 테스트 | 4, 5-2, 5-3(RecoveryPlanner), 5-4(computeDeadline), 5-5(planLadder, reconcile), 5-6~5-9, 7-1 |
+| WP-08 | 수집 서비스, 신호 등급, 이벤트 기록 | 4, 5-1, 5-2 |
+| WP-09 | 하트비트, 공백 복구, 부팅, 안전망 | 5-3, 5-8 |
+| **게이트 G-1** | 24시간 서비스 생존 시험 | 7-3 (MT-01, 02, 05, 06, 11) |
+| WP-10 | 마감 알람과 알림 단계(SMS는 dry-run) | 5-4, 5-5 |
+| **게이트 G-2** | 밤샘 방치 알림 지연 측정 | 7-3 (MT-03, 04) |
+| WP-11 | 알림 액션, 수동 확인, CheckIn 연결 | 5-1(Observer), 5-6 |
+| WP-12 | 실제 SMS 발송, 실패 처리, 테스트 문자 | 5-5, 5-11, **D-06 결정 후** |
+
+- 필수(v1)는 WP-06~WP-12, 적응형 임계값 연결과 오프라인 replay(WP-14 이후)는 v1.5입니다. 시간이 부족하면 후자는 향후 과제로 두되, **G-2의 알림 지연 측정 결과는 꼭 남기세요.**
+
+---
+
+## 9. 결정 기록
+
+상태 의미:
+- **승인**: 구현해도 됩니다.
+- **잠정**: 구현하되 값을 한 곳(상수·설정)에서 바꿀 수 있게 하고, 변경이 필요하면 Issue로 알립니다. 사람이 확인하면 `승인`으로 바꿉니다.
+- **미결**: 구현 전에 `needs-decision`으로 질문해야 합니다.
+
+| ID | 결정 사항 | 상태 | 현재 안 / 비고 |
+|---|---|---|---|
+| D-01 | minSdk | 잠정 | 26 (알림 채널 분기 불필요). 낮추면 desugaring과 분기 테스트가 늘어남. 어르신 폰의 실제 OS 확인 후 결정 |
+| D-02 | 포그라운드 서비스 종류 | 잠정 | `specialUse` 안, 한 곳에서 교체 가능하게 구현. `health`는 걸음 권한 같은 런타임 선행 조건이 있을 수 있어 공식 문서 확인 필요. **사람이 공식 문서로 확인 후 확정** |
+| D-03 | 정확한 알람 권한 | 잠정 | `SCHEDULE_EXACT_ALARM` 선언 + 사용자 안내, 권한 없으면 부정확 알람으로 대체. `USE_EXACT_ALARM`은 이 앱이 해당 범주인지 불확실하므로 선언하지 않음 |
+| D-04 | SMS 단계 알람 기본 방식 | 잠정 | `ALARM_CLOCK`(상태바 알람 아이콘 부작용 가능). 베타에서 `EXACT_IDLE`과 지연 비교 |
+| D-05 | 알림 권한 없을 때 정책 | 잠정 | `SEND_SMS_AFTER_WAIT`(안전 우선, 보호자에게 불필요한 문자 가능). 대안 `SKIP_AND_WARN`. 정상 흐름에서는 P9에서 알림 권한 없이 감지를 켤 수 없게 막음 |
+| D-06 | SEND_SMS 사용 가능 여부(원스토어 정책, OS 정책), 대안(문자 앱 연동) | **미결** | **WP-12 착수 전에 사람이 조사.** WP-10까지는 dry-run으로 진행 가능 |
+| D-07 | 잠금 화면 없는 폰의 화면 켜짐 60초 규칙 | 잠정 | 베타에서 검증 |
+| D-08 | 임계값 수치(분위수 95%, 여유계수 1.3, 하한 3/4/6h, 상한 12h, 피드백 +15/최대 90/주간 감쇠 15) | 잠정 | 베타 데이터로 조정 |
+| D-09 | 대기 시간 옵션 | 승인 | 3/5/10분 (1분 삭제, 기본 3분) |
+| D-10 | 폰트 | 잠정 | 시스템 기본 폰트. Noto Sans KR 번들은 앱 용량과 함께 나중에 결정. 다운로드형 폰트는 사용하지 않음 |
+| D-11 | Room 테스트 환경 | **미결** | 기본은 `androidTest`(로컬, MANUAL_REQUIRED). Robolectric 도입은 별도 승인 |
+| D-12 | 공휴일 처리 | 잠정 | 토·일만 주말 |
+| D-13 | SMS 재시도 | 잠정 | 1회, 5분 뒤 |
+| D-14 | targetSdk, 원스토어 요구 targetSdk | **미결** | 템플릿 값 유지. 원스토어 개발자 센터에서 확인 |
+| D-15 | DB 마이그레이션 정책 | 승인 | 첫 베타 배포 전까지 destructive 허용, 이후 정식 Migration 필수 |
+| D-16 | SMS 이후 사용자가 응답했을 때 보호자에게 정정 문자 | **미결** | 구현하지 않음. `lateAckAt`만 기록 |
+| D-17 | 홈 화면 통계 카드 구조, 캡션 글자 크기 | 잠정 | ON 시안 구조(아이콘/라벨/값 세로 배치), 캡션 15sp(시안). 접근성 검토 시 16sp 상향 검토 |
+| D-18 | 알림 채널(소리/중요도) 설정 | **미결** | 채널 설정은 생성 후 앱이 바꿀 수 없으므로 출시 전 확정. 개발 중에는 앱 삭제 후 재설치로 초기화 |
+
+---
+
+## 10. 알려진 한계 (앱 설명·보고서에 명시)
+
+- 이 앱이 보는 것은 **사람이 아니라 폰**입니다. 폰을 두고 외출하거나 폰 없이 쓰러져 있으면 신호가 같습니다. 화면·충전·움직임을 조합해 완화할 뿐입니다.
+- 걸음 센서나 잠금 화면이 없는 기기는 감지 정확도가 낮습니다.
+- 서비스가 제조사 절전 정책으로 종료되면 감지가 지연됩니다. 완전한 보장은 불가능하며 사용자 안내와 복구 로직으로 완화합니다.
+- 응급 구조 서비스와 의료 기기를 대체하지 않는 **보조 수단**입니다.
+- 실제 응급 상황 데이터가 없어 탐지 성능은 연출 시나리오와 베타 사용 기준으로만 검증합니다.
+- SMS 발송은 통신 상태, SIM, 권한, 요금제의 영향을 받습니다. 실패는 사용자에게 알리고 재시도하지만 성공을 보장하지 않습니다.

@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+
+<html lang="ko"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<meta content="mobile_stack" name="shell-type"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24..48,400..700,0..1,-50..200" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#2E7D5B",
+            "primary-dark": "#1e5b41",
+            "background": "#FCF9F8",
+            "surface": "#FCF9F8",
+            "card": "#FFFFFF",
+            "on-surface": "#1F1F1F",
+            "on-surface-subtle": "#555555",
+            "error": "#BA1A1A"
+          },
+          fontFamily: {
+            sans: ["'Noto Sans KR'", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    @layer base {
+      html, body {
+        width: 100vw;
+        margin: 0;
+        padding: 0;
+        background-color: #FCF9F8;
+      }
+      body {
+        overscroll-behavior: none;
+        font-family: 'Noto Sans KR', sans-serif;
+        color: #1F1F1F;
+        min-height: max(884px, 100dvh);
+      }
+      .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+    }
+    ::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="bg-[#FCF9F8] font-sans text-[#1F1F1F] flex flex-col min-h-screen relative antialiased selection:bg-[#2E7D5B]/20">
+<!-- Top App Bar (Height 64px, back arrow on left, title '보호자 설정', NO profile/account icon) -->
+<header class="fixed top-0 w-full z-40 bg-[#FCF9F8]/95 backdrop-blur-md pt-safe border-b border-black/[0.04]">
+<div class="h-16 px-4 flex items-center gap-2">
+<button aria-label="이전 뒤로가기" class="w-12 h-12 -ml-1 rounded-full flex items-center justify-center text-[#1F1F1F] active:bg-black/5 transition-colors" onclick="history.back()" type="button">
+<span class="material-symbols-outlined text-[28px]">arrow_back</span>
+</button>
+<h1 class="text-[22px] font-bold text-[#1F1F1F] tracking-tight">보호자 설정</h1>
+</div>
+</header>
+<!-- Main Content Container -->
+<main class="flex flex-col relative w-full px-5 pt-[calc(4rem+env(safe-area-inset-top,0px))] pb-safe min-h-screen">
+<div class="flex flex-col w-full pb-8 pt-4">
+<!-- Top Guidance Card -->
+<section class="bg-white rounded-xl p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] mb-6">
+<div class="flex items-start gap-3.5">
+<div class="w-10 h-10 rounded-full bg-[#2E7D5B]/10 flex items-center justify-center flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[24px]">shield</span>
+</div>
+<div class="flex flex-col">
+<h2 class="text-[20px] font-bold text-[#1F1F1F] leading-snug">보호자 등록 안내</h2>
+<p class="text-[18px] text-[#1F1F1F] leading-[28px] mt-2">
+              내가 응답하지 못할 때 연락받을 가족이나 지인의 번호를 적어 주세요.
+            </p>
+</div>
+</div>
+</section>
+<!-- Guardian Form -->
+<form class="flex flex-col gap-6" id="guardianForm" onsubmit="event.preventDefault(); handleSave();">
+<!-- Input: Guardian Name -->
+<div class="flex flex-col gap-2">
+<label class="text-[18px] font-bold text-[#1F1F1F] flex items-center gap-2" for="guardianName">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[24px]">person</span>
+<span>보호자 이름</span>
+</label>
+<input class="w-full h-14 min-h-[56px] px-4 bg-white text-[#1F1F1F] text-[18px] rounded-xl border-2 border-[#2E7D5B]/60 focus:border-[#2E7D5B] focus:ring-0 focus:outline-none transition-colors shadow-[0_2px_8px_rgba(0,0,0,0.04)]" id="guardianName" name="guardianName" placeholder="예: 딸 김민지" required="" type="text" value="딸 김민지"/>
+</div>
+<!-- Input: Guardian Phone Number -->
+<div class="flex flex-col gap-2">
+<label class="text-[18px] font-bold text-[#1F1F1F] flex items-center gap-2" for="guardianPhone">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[24px]">call</span>
+<span>보호자 전화번호</span>
+</label>
+<input class="w-full h-14 min-h-[56px] px-4 bg-white text-[#1F1F1F] text-[20px] font-medium tracking-wide rounded-xl border-2 border-[#2E7D5B]/60 focus:border-[#2E7D5B] focus:ring-0 focus:outline-none transition-colors shadow-[0_2px_8px_rgba(0,0,0,0.04)]" id="guardianPhone" inputmode="tel" name="guardianPhone" placeholder="010-1234-5678" required="" type="tel" value="010-1234-5678"/>
+</div>
+<!-- Info Card & SMS Permission Status -->
+<div class="bg-white rounded-xl p-5 shadow-[0_2px_8px_rgba(0,0,0,0.04)] flex flex-col gap-4">
+<!-- Helper description -->
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[24px] flex-shrink-0 mt-0.5">info</span>
+<p class="text-[18px] text-[#1F1F1F] leading-[26px]">
+              이 번호로 문자 메시지가 발송됩니다. 응답이 없을 때만 보내요.
+            </p>
+</div>
+<div class="h-px w-full bg-black/[0.06]"></div>
+<!-- SMS Permission Status Row -->
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[24px] flex-shrink-0 mt-0.5">check_circle</span>
+<div class="flex flex-col">
+<span class="text-[18px] font-bold text-[#2E7D5B]">문자 발송 권한 허용됨</span>
+<p class="text-[16px] text-[#555555] leading-snug mt-0.5">
+                응답이 없을 때 보호자에게 문자를 보내는 데만 사용해요
+              </p>
+</div>
+</div>
+</div>
+<!-- Test SMS Button -->
+<button class="w-full h-14 min-h-[56px] bg-white text-[#2E7D5B] font-bold text-[18px] rounded-xl border-2 border-[#2E7D5B] active:bg-[#2E7D5B]/5 flex items-center justify-center gap-2.5 transition-colors shadow-[0_2px_8px_rgba(0,0,0,0.04)]" id="testSmsBtn" onclick="openConfirmDialog()" type="button">
+<span class="material-symbols-outlined text-[24px]">send</span>
+<span>테스트 문자 보내기</span>
+</button>
+<!-- Save Button -->
+<div class="pt-2">
+<button class="w-full h-14 min-h-[56px] bg-[#2E7D5B] text-white font-bold text-[20px] rounded-xl shadow-md active:bg-[#1e5b41] flex items-center justify-center gap-2 transition-all" type="submit">
+<span class="material-symbols-outlined text-[26px]">check</span>
+<span>저장</span>
+</button>
+</div>
+</form>
+</div>
+</main>
+<!-- MD3 Confirmation Dialog Overlay for Test SMS -->
+<div class="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/50 backdrop-blur-sm hidden opacity-0 transition-opacity duration-200" id="dialogOverlay" onclick="handleDialogBackdrop(event)">
+<div aria-labelledby="dialogTitle" aria-modal="true" class="bg-white rounded-2xl p-6 w-full max-w-[340px] shadow-2xl flex flex-col gap-4 transform transition-transform duration-200 scale-95" id="dialogContent" role="dialog">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-[#2E7D5B]/10 flex items-center justify-center flex-shrink-0">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[24px]">sms</span>
+</div>
+<h3 class="text-[20px] font-bold text-[#1F1F1F]" id="dialogTitle">테스트 문자를 보낼까요?</h3>
+</div>
+<p class="text-[18px] text-[#555555] leading-relaxed">
+        보호자 번호로 실제 문자가 발송돼요.
+      </p>
+<div class="flex items-center justify-end gap-3 pt-2">
+<button class="min-h-[48px] px-5 py-2.5 rounded-xl text-[18px] font-medium text-[#555555] active:bg-black/5 transition-colors" onclick="closeConfirmDialog()" type="button">
+          취소
+        </button>
+<button class="min-h-[48px] px-6 py-2.5 rounded-xl text-[18px] font-bold bg-[#2E7D5B] text-white active:bg-[#1e5b41] shadow-sm transition-colors" onclick="confirmSendSms()" type="button">
+          보내기
+        </button>
+</div>
+</div>
+</div>
+<!-- Toast Notification (Floating pill near bottom) -->
+<aside aria-live="polite" class="fixed left-1/2 -translate-x-1/2 bottom-24 z-50 pointer-events-none transition-all duration-300 transform opacity-0 translate-y-3" id="toastContainer">
+<div class="bg-[#1F1F1F] text-white px-5 py-3.5 rounded-full shadow-lg flex items-center gap-2.5 max-w-[90vw]">
+<span class="material-symbols-outlined text-[#2E7D5B] text-[22px] bg-white rounded-full p-0.5" id="toastIcon">check</span>
+<span class="text-[17px] font-medium text-white whitespace-nowrap" id="toastText">저장되었어요</span>
+</div>
+</aside>
+<script>
+    const dialogOverlay = document.getElementById('dialogOverlay');
+    const dialogContent = document.getElementById('dialogContent');
+    const toastContainer = document.getElementById('toastContainer');
+    const toastText = document.getElementById('toastText');
+    let toastTimeout = null;
+
+    function showToast(message) {
+      if (!toastContainer) return;
+      toastText.textContent = message;
+      
+      // Reset animations
+      toastContainer.classList.remove('opacity-0', 'translate-y-3', 'pointer-events-none');
+      toastContainer.classList.add('opacity-100', 'translate-y-0');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastContainer.classList.remove('opacity-100', 'translate-y-0');
+        toastContainer.classList.add('opacity-0', 'translate-y-3', 'pointer-events-none');
+      }, 3000);
+    }
+
+    function openConfirmDialog() {
+      const phone = document.getElementById('guardianPhone').value.trim();
+      if (!phone) {
+        showToast('보호자 전화번호를 입력해 주세요.');
+        return;
+      }
+      dialogOverlay.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        dialogOverlay.classList.remove('opacity-0');
+        dialogContent.classList.remove('scale-95');
+        dialogContent.classList.add('scale-100');
+      });
+    }
+
+    function closeConfirmDialog() {
+      dialogOverlay.classList.add('opacity-0');
+      dialogContent.classList.remove('scale-100');
+      dialogContent.classList.add('scale-95');
+      setTimeout(() => {
+        dialogOverlay.classList.add('hidden');
+      }, 200);
+    }
+
+    function handleDialogBackdrop(event) {
+      if (event.target === dialogOverlay) {
+        closeConfirmDialog();
+      }
+    }
+
+    function confirmSendSms() {
+      closeConfirmDialog();
+      setTimeout(() => {
+        showToast('테스트 문자를 보냈어요');
+      }, 250);
+    }
+
+    function handleSave() {
+      const name = document.getElementById('guardianName').value.trim();
+      const phone = document.getElementById('guardianPhone').value.trim();
+      if (!name || !phone) {
+        showToast('보호자 이름과 번호를 확인해 주세요.');
+        return;
+      }
+      showToast('저장되었어요');
+    }
+  </script>
+</body></html>
