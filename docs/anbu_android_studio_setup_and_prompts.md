@@ -275,7 +275,9 @@ person, policy, touch_app, payments, smartphone, battery_alert, error
 ### WP-07 판정 엔진 (순수 Kotlin) + 단위 테스트
 - **참조**: v2.1 §2(Params), §4(신호 등급), §5-1~5-10.
 - **범위**(모두 `logic/`, android.* 금지, `Clock` 주입, ZoneId 파라미터): `Clock`, `SignalLevel`, `DayType`, `Params`(등급별 하한 맵, `HEARTBEAT_INTERVAL_MIN=15`, `HEARTBEAT_TOLERANCE_MIN=40`, `WAIT_OPTIONS_MIN=[3,5,10]`, `SMS_MAX_ATTEMPTS=2`, `SMS_RETRY_DELAY_MIN=5`, `TEST_SMS_DAILY_LIMIT=3`, `STEP_REBOOT_TOLERANCE_MS=120_000`), `sleepOverlapMinutes`, `computeDeadline`(최대 반복 제한), `percentile`, `computeThreshold`, `dayKey/slotOf/dayTypeOf`, `isRebooted`, `stepDelta`, `shouldCountScreenOffAsUnlock`(60초 규칙, D-07), `detectSignalLevel`, `RecoveryPlanner`/`decideRecovery`(§5-3, 트리거 SERVICE_START/BOOT/WORKER/ALARM, aliveSince), `planLadder`, `reconcile`(EscalateToSound, SendSms, 재시도 포함), `onSmsResult`, `canStartAlert`, `applyFeedback`/`decayFeedback`, passive confirm 규칙(UNLOCK 또는 걸음 ≥20), `NotificationBlockedPolicy`/`NOTIFICATION_BLOCKED_POLICY`.
-- **단위 테스트(JVM, UT-01~17)**: v2.1 §7 목록 전부. 시간대 Asia/Seoul 고정, `FakeClock` 사용. 핵심: 자정 넘김 수면, 마감이 수면 안에 떨어질 때, 샘플 8개 미만/20개 이상 임계값과 clamp·12시간 상한, 걸음 30/0/-1 복구, 재부팅 판정, `reconcile`의 소리 이전/사이/한참 뒤 따라잡기, SMS 재시도·`onLateAck`, `canStartAlert`, 피드백 상한 90분·감쇠가 0 미만 불가.
+- **단위 테스트(JVM, UT-01~11 + 보조 규칙)**: v2.1 §7-1의 UT-01~UT-11. 시간대 Asia/Seoul 고정, `FakeClock` 사용. 핵심: 자정 넘김 수면, 마감이 수면 안에 떨어질 때, 샘플 8개 미만/20개 이상 임계값과 clamp·12시간 상한, 걸음 30/0/-1 복구, 재부팅 판정, `reconcile`의 소리 이전/사이/한참 뒤 따라잡기, `canStartAlert`, 피드백 상한 90분·감쇠가 0 미만 불가.
+- **WP-07 범위 밖(이후 WP)**: UT-12(AlertCoordinator), UT-13(DeadlineScheduler), UT-14~17(설정 검증·온보딩 단계·CheckInViewModel·테스트 문자), `onSmsResult`·`retrySms`·`onLateAck`처럼 Gateway·저장소가 필요한 처리는 WP-10~12에서 만든다. 이 WP는 상태가 없는 순수 함수만 다룬다.
+- **수치 규칙(확정)**: `computeThreshold`는 가중 평균을 Double로 계산하고 하한·상한으로 clamp한 뒤 `roundToInt()`로 정수 분을 만든다. `percentile`은 빈 목록이면 `IllegalArgumentException`(`computeThreshold`는 샘플이 `MIN_SAMPLES_TO_START` 이상일 때만 호출).
 - **하지 말 것**: 테스트 약화, Android 클래스.
 - **자동 검증**: `testDebugUnitTest` 전부 PASSED가 완료 조건.
 - **MANUAL_REQUIRED**: 없음(코드 리뷰).
@@ -326,7 +328,7 @@ person, policy, touch_app, payments, smartphone, battery_alert, error
 - **P9**: 학습(주간 슬롯 요약·임계값 갱신, v2.1 §5-7~5-9)과 `PersonalThreshold` 갱신 작업.
 - **P10**: 사용자 피드백 UI(너무 잦아요/적당해요), 일시정지, 감지 정확도 표시 연결.
 - **P11**: 릴리스 준비 — 개인정보 처리방침, 원스토어 정책 점검, 서명, 최종 시험(OS 버전별 표 v2.1 §6 채우기), destructive migration 제거(D-15).
-각각 시작 전에 Issue 본문을 별도 작성한다.
+  각각 시작 전에 Issue 본문을 별도 작성한다.
 
 ---
 
