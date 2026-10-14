@@ -1,0 +1,1 @@
+본인 확인 화면(sensed_.html)은 문구·구조 모두 docs/anbu_android_studio_setup_and_prompts.md의 WP-03 텍스트 사양이 우선한다. HTML은 시각 참고용이다. 홈 ON/OFF 시안(main_page_.html)만 HTML이 우선한다.
