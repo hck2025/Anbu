@@ -40,4 +40,11 @@ object Spacing {
     val border = 2.dp
     val cardElevation = 2.dp
     val heroElevation = 4.dp
+    val welcomeRing = 112.dp
+    val welcomeOuterRing = 148.dp
+    val welcomeIcon = 60.dp
+    val welcomeItemCircle = 40.dp
+    val welcomeItemIcon = 22.dp
+    val onboardingNotificationIcon = 44.dp
+    val onboardingSmsIcon = 48.dp
 }
