@@ -1,0 +1,50 @@
+package com.kghc4232.anbu.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Update
+import androidx.room.Upsert
+
+@Dao
+interface ActivityDao {
+    @Insert suspend fun insertEvent(e: ActivityEvent)          // LOG_RAW_EVENTS 빌드에서만 호출
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSlotIfAbsent(s: SlotSummary)
+    @Query("UPDATE slot_summary SET eventCount = eventCount + :n, stepSum = stepSum + :steps " +
+           "WHERE dayKey = :dayKey AND slot = :slot")
+    suspend fun bumpSlot(dayKey: Int, slot: Int, n: Int, steps: Int)
+
+    @Insert suspend fun insertGap(g: GapLog)
+    @Query("SELECT gapMin FROM gap_log WHERE dayType = :dayType AND endTs >= :sinceTs " +
+           "AND triggeredAlert = 0 AND reliable = 1 ORDER BY gapMin")
+    suspend fun gapMinutesSince(dayType: Int, sinceTs: Long): List<Int>
+
+    @Insert suspend fun insertMonitoringGap(g: MonitoringGap)
+    @Query("SELECT COUNT(*) FROM monitoring_gap WHERE startTs < :endTs AND endTs > :startTs")
+    suspend fun overlapsMonitoringGap(startTs: Long, endTs: Long): Int
+    @Query("SELECT COALESCE(SUM(endTs - startTs), 0) FROM monitoring_gap WHERE endTs >= :sinceTs")
+    suspend fun unmonitoredMillisSince(sinceTs: Long): Long          // 서비스 생존율 계산용
+
+    @Insert suspend fun insertAlert(a: AlertLog): Long
+    @Update suspend fun updateAlert(a: AlertLog)
+    @Query("SELECT * FROM alert_log WHERE resolvedAt IS NULL ORDER BY triggeredAt DESC LIMIT 1")
+    suspend fun openAlert(): AlertLog?
+    @Query("SELECT * FROM alert_log WHERE id = :id")                                   // [신규]
+    suspend fun getAlert(id: Long): AlertLog?
+    @Query("SELECT COUNT(*) FROM alert_log WHERE triggeredAt >= :ts")                  // [신규] 하루 예산
+    suspend fun countAlertsSince(ts: Long): Int
+    @Query("SELECT MAX(resolvedAt) FROM alert_log WHERE resolvedAt IS NOT NULL")       // [신규] 쿨다운
+    suspend fun lastResolvedAlertTs(): Long?
+
+    @Query("SELECT * FROM personal_threshold WHERE dayType = :dayType")
+    suspend fun threshold(dayType: Int): PersonalThreshold?
+    @Upsert suspend fun saveThreshold(t: PersonalThreshold)         // Room 2.5+ 에서 지원. 안 되면 REPLACE 삽입으로 대체
+
+    @Query("DELETE FROM activity_event WHERE ts < :ts") suspend fun purgeEvents(ts: Long)
+    @Query("DELETE FROM slot_summary WHERE dayKey < :dayKey") suspend fun purgeSlots(dayKey: Int)
+    @Query("DELETE FROM gap_log WHERE endTs < :ts") suspend fun purgeGaps(ts: Long)
+    @Query("DELETE FROM monitoring_gap WHERE endTs < :ts") suspend fun purgeMonitoringGaps(ts: Long)
+}
