@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="8" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-10-16T10:47:15" hostname="local">
+  <testsuite name="com.kghc4232.anbu.ExampleInstrumentedTest" tests="1" failures="0" errors="0" skipped="0" time="0.007" timestamp="2026-10-16T10:47:15" hostname="local">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="useAppContext" classname="com.kghc4232.anbu.ExampleInstrumentedTest" time="0.007" />
+  </testsuite>
+  <testsuite name="com.kghc4232.anbu.data.db.ActivityDaoTest" tests="7" failures="0" errors="0" skipped="0" time="0.307" timestamp="2026-10-16T10:47:15" hostname="local">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="it01_monitoringOverlapUsesStrictBoundaries" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.110" />
+    <testcase name="it01_smsAttemptsLateAckAndResolutionFourRoundTrip" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.020" />
+    <testcase name="it01_slotThresholdAndPurgeQueries" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.037" />
+    <testcase name="it01_unreliableGapsAreExcluded" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.017" />
+    <testcase name="it02_databaseVersionAndSixTableNames" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.088" />
+    <testcase name="it01_openAlertIsLatestUnresolved" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.016" />
+    <testcase name="it01_triggeredGapsAreExcludedAndSamplesAreSorted" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.019" />
+  </testsuite>
+</testsuites>
