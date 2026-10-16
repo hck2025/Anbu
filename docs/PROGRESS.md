@@ -2,9 +2,9 @@
 
 현재 작업의 진입점이다. 과거 상세 기록은 [이력](archive/PROGRESS_HISTORY.md)에 원문 전체를 보존했다.
 
-## 최신 DIGEST (2026-10-16 19:50 KST)
+## 최신 DIGEST (2026-10-16 19:52 KST)
 
-- 완료: WP-09 구현·G-1 절차서·진행 문서 정리(PR 생성 예정). JVM 67개, lint·앱/계측 APK, API 37·35 계측 각 8개 PASSED.
+- 완료: WP-09 구현·G-1 절차서·진행 문서 정리([PR #20](https://github.com/hck2025/Anbu/pull/20)). JVM 67개, lint·앱/계측 APK, API 37·35 계측 각 8개 PASSED.
 - 진행 중/막힘: WP-09 검토 대기. G-1 실기기 24시간 시험은 MANUAL_REQUIRED. 자동 병합·WP-10 착수 없음.
 - 결정 필요: [질문] G-1 수치 합격선이 문서에 없음 [선택지 A: 기존 동작 기준·실측으로 사람 판정 / B: 별도 수치 기준 승인] [권장: A, 임의 수치를 추가하지 않음]. 기존 D-06/D-16/D-18 미결 유지.
 - 사람이 할 일: WP-09 PR 검토·병합, G-1 절차에 따라 API 37 포함 실기기·제조사 절전 시험 후 결과·판정을 기록.
@@ -22,7 +22,7 @@
 | WP-06 | 완료 | #15 MERGED |
 | WP-07 | 완료 | #6 MERGED |
 | WP-08 | 완료 | #19 MERGED |
-| WP-09 | 구현·자동 검증 완료, 검토 대기 | codex/9-heartbeat-recovery |
+| WP-09 | 구현·자동 검증 완료, 검토 대기 | #20 OPEN, codex/9-heartbeat-recovery |
 | G-1 | MANUAL_REQUIRED | 실기기 24시간 생존 시험 |
 | WP-10 | 미착수, G-1 통과 대기 | 마감 알람·DryRun 사다리 |
 | G-2 | 미착수 | WP-10 후 밤샘 시험 |
@@ -34,7 +34,7 @@
 - 작업 0: git fetch 및 main 최신 확인. PR #17/#18/#19 모두 MERGED.
 - 세 PR의 mergeable/mergeStateStatus는 UNKNOWN(병합된 PR). 병합 전 충돌 PR 없음.
 - #17 D-14·운영 문서, #18 설정, #19 수집 서비스 병합 확인 후 WP-09 시작.
-- 현재 열린 PR: WP-09 생성 예정. 나머지 열린 PR은 gh 목록으로 재확인한다.
+- 현재 열린 PR: [#20 WP-09](https://github.com/hck2025/Anbu/pull/20). 생성 전 gh pr list는 열린 PR 0개였다.
 
 ## 환경·고정 버전
 
