@@ -10,6 +10,20 @@ import java.time.Instant
 import java.time.ZoneId
 
 class CollectorEngineTest {
+    @Test fun workerHeartbeatFlushesBufferAndAdoptsClockRecoveryBeforeSaving() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
+        engine.start(false, false, false)
+        engine.signal(SignalType.MOTION)
+        assertTrue(store.slots.isEmpty())
+        engine.heartbeat(false)
+        assertEquals(1, store.slots.sumOf { it.eventCount })
+        clock.now -= 60_000
+        store.snapshot = store.snapshot.copy(lastActivityTs = clock.now, lastHeartbeatTs = clock.now)
+        engine.heartbeat(true)
+        assertEquals(clock.now, store.snapshot.lastActivityTs)
+        engine.stop()
+        assertEquals(clock.now, store.snapshot.lastActivityTs)
+    }
     private class FakeClock(var now: Long = Instant.parse("2026-10-16T03:29:00Z").toEpochMilli()) : Clock {
         override fun nowMillis() = now
     }

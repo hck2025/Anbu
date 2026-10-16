@@ -1,0 +1,13 @@
+{
+  "exportedAt": 1792146787744,
+  "apiLevel": 37,
+  "monitoringEnabled": true,
+  "signalLevel": "MINIMAL",
+  "lastActivityTs": 1792146777837,
+  "lastHeartbeatTs": 1792146780205,
+  "lastSafetyNetRunTs": 1792146780164,
+  "lastGapNoticeTs": 0,
+  "aliveSince": 1792146748306,
+  "monitoringGaps": [],
+  "bootWork": []
+}

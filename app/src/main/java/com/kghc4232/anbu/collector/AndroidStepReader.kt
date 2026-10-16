@@ -35,6 +35,11 @@ class AndroidStepReader(private val context: Context) : StepReader {
             if (active) armMotion()
         }
     }
+    fun capabilities(): SensorCapabilities {
+        val permitted = Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(context,
+            Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        return SensorCapabilities(permitted && step != null, motion != null)
+    }
     override fun start(onStep: (Int) -> Unit, onMotion: () -> Unit): SensorCapabilities {
         stepCallback = onStep
         motionCallback = onMotion

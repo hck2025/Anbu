@@ -1,0 +1,20 @@
+{
+  "exportedAt": 1792147209313,
+  "apiLevel": 35,
+  "monitoringEnabled": true,
+  "signalLevel": "MINIMAL",
+  "lastActivityTs": 1792147092797,
+  "lastHeartbeatTs": 1792147191178,
+  "lastSafetyNetRunTs": 1792147095769,
+  "lastGapNoticeTs": 1792147190755,
+  "aliveSince": 1792147191199,
+  "monitoringGaps": [],
+  "bootWork": [
+    {
+      "state": "SUCCEEDED",
+      "trigger": "BOOT",
+      "outcome": "WAITING",
+      "finishedAt": 1792147191103
+    }
+  ]
+}
