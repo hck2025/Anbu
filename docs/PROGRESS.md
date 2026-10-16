@@ -2,10 +2,10 @@
 
 현재 진입점. 지난 결정 근거·WP별 검증·이전 DIGEST는 [이력](archive/PROGRESS_HISTORY.md)에 보존한다.
 
-## 최신 DIGEST (2026-10-16 20:20 KST)
+## 최신 DIGEST (2026-10-16 20:24 KST)
 
-- 완료: #20 MERGED 확인·main 기준선 JVM 67개/앱 APK PASSED. CI [PR #21](https://github.com/hck2025/Anbu/pull/21), 로컬 YAML·testDebugUnitTest·lintDebug·assembleDebug PASSED. WP-10 사전 점검 완료.
-- 진행 중/막힘: Actions 실행 중(최종 판정 대기). G-1 MANUAL_REQUIRED, WP-10 코드 미착수. 자동 병합 없음.
+- 완료: #20 MERGED 확인·main 기준선 JVM 67개/앱 APK PASSED. CI [PR #21](https://github.com/hck2025/Anbu/pull/21), 로컬 YAML·testDebugUnitTest·lintDebug·assembleDebug 및 최초 Actions 실행 PASSED. WP-10 사전 점검 완료.
+- 진행 중/막힘: G-1 MANUAL_REQUIRED, WP-10 코드 미착수. 후속 문서 커밋 CI는 PR 검사에서 확인. 자동 병합 없음.
 - 결정 필요: 1 안내 [A: 짧은 지연 안내+설정 버튼/B: 상세 설명] 권장 A(이해·행동 용이). 2 D-18 [A: 무음/소리 2채널/B: 1채널+무음 제어] 권장 A(설정 구분). 3 G-2 지연 [A: 실측 후 사람 판정/B: 착수 전 수치 승인] 권장 A(문서에 수치 없음). 상세 질문은 아래 1~3번.
 - 사람이 할 일: CI PR 검토·병합, 1~3번 검토, API 37 포함 실기기 G-1 시험 후 PASSED/FAILED와 근거 기록.
 - 다음 작업: G-1 PASSED 기록 확인 후 WP-10 착수 검토. 이번 세션은 CI·읽기 전용 사전 점검에서 종료.
@@ -19,7 +19,7 @@
 | WP-03/04 | 완료 | #10/#11/#14 MERGED |
 | WP-05/06/07 | 완료 | #18/#15/#6 MERGED |
 | WP-08/09 | 완료 | #19/#20 MERGED |
-| CI | 구현·로컬 검증 완료 | #21 OPEN, Actions 확인 중 |
+| CI | 구현·로컬 검증 완료 | #21 OPEN, 최초 CI PASSED |
 | G-1 | MANUAL_REQUIRED | 실기기 24시간, PASSED 기록 없음 |
 | WP-10 | 코드 미착수 | G-1 PASSED 전 금지, 사전 문서 점검만 |
 | G-2 / WP-11/12 | 대기 | 밤샘 시험·D-06 등 선행 필요 |
@@ -38,7 +38,8 @@
 - CI 동등 명령 `gradlew.bat --no-daemon testDebugUnitTest lintDebug assembleDebug`: PASSED.
 - YAML: PASSED — 로컬 PyYAML 6.0.3 파싱, 이벤트·권한·40자리 SHA·Java/cache·명령·실패 artifact 확인.
 - APK: `app/build/outputs/apk/debug/app-debug.apk` (13,838,451 bytes). 설치는 G-1 절차 참조.
-- 실제 Actions: [실행 38892574414](https://github.com/hck2025/Anbu/actions/runs/38892574414), 실행 중. 최종 결과는 확인 후 갱신.
+- 실제 Actions: [38892574414](https://github.com/hck2025/Anbu/actions/runs/38892574414) PASSED(SHA 6324a1b), 3개 Gradle 작업 실행 확인, Java 25.0.4+1/Gradle 9.6.0, wrapper·의존성 cache 저장 확인.
+- 후속 문서 커밋의 재실행은 PR 검사 참조(위 실행의 통과를 후속 SHA 통과로 간주하지 않음). main push는 미병합으로 NOT_RUN, 실패 artifact 경로는 성공 실행이라 미실행.
 - 이번 계측·에뮬레이터: NOT_RUN(요청 범위 제외). G-1·실기기·제조사 절전: MANUAL_REQUIRED.
 - 과거 WP-09 검증: [XML/JSON/화면](verification/wp09/README.md). API 37·35 단기 확인은 G-1 대체 아님.
 
