@@ -65,8 +65,8 @@ class CollectorService : Service() {
                         engine.start(available.steps, available.motion, lockSecure)
                         initialized = true
                         container.collectorHeartbeat = engine::heartbeat
-                        container.alive.started(container.clock.nowMillis())
                         if (!destroyed) {
+                            container.alive.started(container.clock.nowMillis())
                             val actual = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) },
                                 onMotion = { enqueue(SignalType.MOTION) })
                             engine.updateCapabilities(actual.steps, actual.motion, lockSecure)
