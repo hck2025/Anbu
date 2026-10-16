@@ -4,10 +4,10 @@
 > 이 파일은 **Cloud 대화에서 로컬 Codex로 넘어오며 사라지는 작업 문맥을 대신한다.** 아래 "확인 필요" 표시는 사람이 첫 실행 전에 채우거나 Codex가 `git log`·PR 목록으로 확인한다.
 
 ## 최신 DIGEST (2026-10-16)
-- 완료: WP-06(PR #15)의 Room 컴파일 차단 해소. JVM 테스트 50개·lint·debug APK·계측 테스트 APK 빌드 PASSED.
-- 진행 중: WP-06(PR #15, Draft), WP-04(PR #14, OPEN) 병합 전. IT-01/02 MANUAL_REQUIRED.
+- 완료: WP-06(PR #15)의 Room 컴파일 차단 해소 및 emulator-5554 계측 테스트 8개(IT-01/02 포함) PASSED. 기존 JVM 50개·lint·APK 빌드 PASSED.
+- 진행 중/막힘: WP-06(PR #15) 및 WP-04(PR #14, OPEN) 사람 검토·병합 대기.
 - 결정 필요: 없음. Room 및 도구 버전 변경 없이 Kotlin DAO 생성 옵션으로 해결.
-- 사람이 할 일: 에뮬레이터 설정 후 IT-01/02 실행, PR #14/#15 검토·병합, D-19 설계 문서 반영, G-1 시험 일정.
+- 사람이 할 일: PR #14/#15 검토·병합, G-1 시험 일정.
 - 다음 작업: WP-06 병합 확인 후 WP-08 시작 전 D-14 재검토.
 
 ## WP 상태
@@ -20,7 +20,7 @@
 | WP-03 내비·컴포넌트·홈·본인 확인 | 완료 | #10, #11 | 두 PR 모두 MERGED |
 | WP-04 환영·온보딩 | PR 검토 대기 | #14 | OPEN, non-Draft. 병합 전이므로 기존 작업 유지 |
 | WP-05 설정 3화면 | 미착수 | | WP-04와 strings.xml·AnbuNavHost 충돌 주의 |
-| WP-06 Room·DataStore | 컴파일 차단 해소, 계측 확인 대기 | #15(Draft) | room.generateKotlin=true, JVM 테스트 50개 통과 |
+| WP-06 Room·DataStore | 검증 완료, 검토 대기 | #15 | JVM 50개 및 계측 8개(IT-01/02 포함) PASSED |
 | WP-07 판정 순수 로직 | 완료 | #6 | 테스트 40개 통과 |
 | WP-08 수집 서비스 | 대기 | | WP-06 필요 |
 | WP-09 하트비트·복구 | 대기 | | |
@@ -69,16 +69,34 @@
 - lintDebug: PASSED — 오류 0, 경고 44개(기존 버전 알림·UI 등, 범위 밖 수정 없음).
 - assembleDebug: PASSED.
 - assembleDebugAndroidTest: PASSED — 계측 테스트 APK 컴파일·패키징 확인. 기기 실행 결과는 아님.
-- IT-01/02: MANUAL_REQUIRED — SDK adb devices에 연결 기기 없음, emulator -list-avds에 등록 AVD 없음. connectedDebugAndroidTest NOT_RUN.
+- IT-01/02: PASSED — 후속 세션에서 emulator-5554(Pixel_9, Android 15)에 연결하여 connectedDebugAndroidTest 실행. 이전 연결 기기 없음 기록을 대체한다.
 - MT-xx / G-1 / G-2: MANUAL_REQUIRED — 실기기 및 사람의 시험 필요.
 - 스키마 JSON: PASSED — Kotlin 생성 후 git diff 없음, DB version 1 유지.
 - 병합 매니페스트 INTERNET 없음, logic의 android import 없음. 권한·UI·판정 로직 변경 없음.
+
+### WP-06 계측 실행 (2026-10-16 17:42 KST)
+
+- PR #15 브랜치 `codex/13-wp06-room-datastore`, 실행 SHA `5964d70acb30746109d62b50651d3c73b861f75c`.
+- adb devices: emulator-5554, device. connectedDebugAndroidTest: PASSED, 8개/실패 0/오류 0/건너뜀 0. 최초 실행 통과로 수정 시도 0회. 버전·코드·설정 변경 없음.
+- XML 원본: `app/build/outputs/androidTest-results/connected/debug/TEST-Pixel_9(AVD) - 15.xml` (testsuites timestamp 2026-10-16T08:42:11).
+- 보존 XML: [verification/wp06-connected-2026-10-16.xml](verification/wp06-connected-2026-10-16.xml). ActivityDaoTest 7개, ExampleInstrumentedTest 1개. IT-02의 export JSON diff 없음은 기존 빌드 검증 결과이며 아래 테스트는 DB version·테이블 확인이다.
+
+| 테스트 | 결과 |
+|---|---|
+| it01_monitoringOverlapUsesStrictBoundaries | PASSED |
+| it01_smsAttemptsLateAckAndResolutionFourRoundTrip | PASSED |
+| it01_slotThresholdAndPurgeQueries | PASSED |
+| it01_unreliableGapsAreExcluded | PASSED |
+| it02_databaseVersionAndSixTableNames | PASSED |
+| it01_openAlertIsLatestUnresolved | PASSED |
+| it01_triggeredGapsAreExcludedAndSamplesAreSorted | PASSED |
+| ExampleInstrumentedTest.useAppContext | PASSED |
 
 ## 열린 PR
 
 | PR | 내용 | 상태 |
 |---|---|---|
-| #15 | WP-06 Room·DataStore | Draft, 컴파일 차단 해소, IT-01/02 대기 |
+| #15 | WP-06 Room·DataStore | JVM・계측 검증 완료, Ready for review 대상 |
 | #14 | WP-04 환영·온보딩 | OPEN, non-Draft |
 
 ## 사람이 해야 하는 일 (Codex가 대신할 수 없음)
@@ -86,11 +104,10 @@
 - 실기기 시험(MT-xx), G-1 24시간 생존 시험, G-2 밤샘 시험(DryRun)
 - 결정 D-06, D-02, D-03, D-16, D-18
 - PR 병합, `needs-human` 라벨 정리
-- 에뮬레이터(AVD) 설정 및 IT-01/02 실행, D-19 승인 반환형의 설계 문서 §3-2 반영
 - 원스토어 정책·공식 문서 확인 결과를 결정 기록에 반영
 
 ## 다음 작업 (Codex가 이어서 할 것)
 
-1. AVD 또는 연결 기기가 준비되면 WP-06 IT-01/02 실행. 실행 전까지 MANUAL_REQUIRED 유지.
+1. WP-06 IT-01/02 PASSED. PR #15는 사람 검토·병합 대기.
 2. WP-04는 PR #14에서 검토 중이므로 기존 작업을 유지한다.
 3. WP-06 PR #15의 사람 병합 후 WP-08(수집 서비스)로 간다. 시작 전 D-14(targetSdk 37) 재검토. 자동 병합하지 않는다.
