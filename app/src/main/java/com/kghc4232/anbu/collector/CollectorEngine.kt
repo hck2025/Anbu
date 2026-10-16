@@ -1,0 +1,161 @@
+package com.kghc4232.anbu.collector
+
+import com.kghc4232.anbu.data.db.ActivityEvent
+import com.kghc4232.anbu.data.db.EventType
+import com.kghc4232.anbu.data.db.GapLog
+import com.kghc4232.anbu.data.db.SlotSummary
+import com.kghc4232.anbu.data.settings.SettingsSnapshot
+import com.kghc4232.anbu.logic.*
+import java.time.ZoneId
+
+interface CollectorStore {
+    suspend fun settings(): SettingsSnapshot
+    suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long)
+    suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean)
+    suspend fun insertEvent(event: ActivityEvent)
+    suspend fun insertGap(gap: GapLog)
+    suspend fun hasMonitoringGap(start: Long, end: Long): Boolean
+    suspend fun openAlertTime(): Long?
+    suspend fun addSlot(slot: SlotSummary)
+    suspend fun rawEventCount(): Int
+}
+
+/** WP-08 only previews deadlines. OS alarm scheduling belongs to WP-10. */
+interface AlarmGateway {
+    fun previewDeadline(at: Long)
+    val previewAt: Long
+}
+
+class PreviewAlarmGateway : AlarmGateway {
+    override var previewAt: Long = 0
+        private set
+    override fun previewDeadline(at: Long) { previewAt = at }
+}
+
+data class CollectorState(
+    val running: Boolean = false,
+    val level: SignalLevel = SignalLevel.MINIMAL,
+    val lastSignal: SignalType? = null,
+    val lastActivity: Long = 0,
+    val thresholdMinutes: Int = 360,
+    val deadline: Long = 0,
+    val bufferedEvents: Int = 0,
+    val storedEvents: Int = 0,
+    val failed: Boolean = false
+)
+
+/** A single service coroutine owns this engine; no Android dependency or timer. */
+class CollectorEngine(
+    private val store: CollectorStore,
+    private val clock: Clock,
+    private val zone: ZoneId,
+    private val alarms: AlarmGateway,
+    private val recordRawEvents: Boolean,
+    private val publish: (CollectorState) -> Unit
+) {
+    private lateinit var settings: SettingsSnapshot
+    private var state = CollectorState()
+    private var lastRaw = -1
+    private var lastBoot = 0L
+    private var lastFlush = 0L
+    private var screenOnAt: Long? = null
+    private val slots = linkedMapOf<Pair<Int, Int>, SlotSummary>()
+
+    suspend fun start(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean) {
+        settings = store.settings()
+        lastRaw = settings.lastStepRaw
+        lastBoot = settings.lastBootStamp
+        lastFlush = clock.nowMillis()
+        val level = detectSignalLevel(hasStep, hasMotion, lockSecure)
+        settings = settings.copy(lockSecure = lockSecure)
+        store.saveLevel(level, lockSecure)
+        state = state.copy(running = true, level = level,
+            lastActivity = settings.lastActivityTs.takeIf { it > 0 } ?: lastFlush,
+            thresholdMinutes = computeThreshold(settings.baseThresholdMin, emptyList(), 0, level).minutes,
+            storedEvents = store.rawEventCount())
+        updateDeadline()
+        flush()
+    }
+
+    suspend fun signal(type: SignalType, value: Int = 0, bootStamp: Long = lastBoot, at: Long = clock.nowMillis()) {
+        state = state.copy(lastSignal = type)
+        when (type) {
+            SignalType.SCREEN_ON -> screenOnAt = at
+            SignalType.SCREEN_OFF -> {
+                val start = screenOnAt
+                val lastAlert = store.openAlertTime()
+                if (start != null && shouldCountScreenOffAsUnlock(settings.lockSecure, at - start) &&
+                    (lastAlert == null || start - lastAlert >= Params.IGNORE_AFTER_ALERT_SEC * 1000L)) {
+                    activity(SignalType.UNLOCK, 0, at)
+                }
+                screenOnAt = null
+                flush(at)
+            }
+            SignalType.STEP_DELTA -> {
+                val delta = stepDelta(value, lastRaw, isRebooted(bootStamp, lastBoot, Params.STEP_REBOOT_TOLERANCE_MS.toLong()))
+                lastRaw = value
+                lastBoot = bootStamp
+                if (delta > 0) activity(type, delta, at)
+                // Baselines must also survive an event-driven flush without any positive steps.
+                if (at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
+            }
+            SignalType.USER_PRESENT -> activity(SignalType.UNLOCK, 0, at)
+            else -> activity(type, value, at)
+        }
+        publish(state)
+    }
+
+    private suspend fun activity(type: SignalType, value: Int, at: Long) {
+        if (!isActivity(type, value)) return
+        val from = state.lastActivity
+        val gap = ((at - from) / 60_000L).toInt() -
+            sleepOverlapMinutes(from, at, settings.sleepStartMin, settings.sleepEndMin, zone)
+        if (at > from && gap >= Params.MIN_GAP_LOG_MIN) {
+            store.insertGap(GapLog(startTs = from, endTs = at, gapMin = gap,
+                dayType = dayTypeOf(at, zone).ordinal, triggeredAlert = store.openAlertTime() != null,
+                reliable = !store.hasMonitoringGap(from, at)))
+        }
+        if (recordRawEvents) {
+            val eventType = when (type) {
+                SignalType.UNLOCK -> EventType.UNLOCK
+                SignalType.MOTION -> EventType.MOTION
+                SignalType.CHARGE_ON -> EventType.CHARGE_ON
+                SignalType.CHARGE_OFF -> EventType.CHARGE_OFF
+                else -> EventType.STEP_DELTA
+            }
+            store.insertEvent(ActivityEvent(ts = at, type = eventType, value = value))
+            state = state.copy(storedEvents = state.storedEvents + 1)
+        }
+        val key = dayKey(at, zone) to slotOf(at, zone)
+        val previous = slots[key] ?: SlotSummary(key.first, key.second, dayTypeOf(at, zone).ordinal, 0, 0)
+        slots[key] = previous.copy(eventCount = previous.eventCount + 1,
+            stepSum = previous.stepSum + if (type == SignalType.STEP_DELTA) value else 0)
+        state = state.copy(lastActivity = at, bufferedEvents = state.bufferedEvents + 1)
+        updateDeadline()
+        if (at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
+    }
+
+    private fun updateDeadline() {
+        alarms.previewDeadline(computeDeadline(state.lastActivity, state.thresholdMinutes,
+            settings.sleepStartMin, settings.sleepEndMin, zone))
+        state = state.copy(deadline = alarms.previewAt)
+    }
+
+    suspend fun flush(at: Long = clock.nowMillis()) {
+        val pending = slots.entries.iterator()
+        while (pending.hasNext()) {
+            store.addSlot(pending.next().value)
+            pending.remove()
+        }
+        store.saveState(state.lastActivity, lastRaw, lastBoot, at)
+        lastFlush = at
+        state = state.copy(bufferedEvents = 0)
+        publish(state)
+    }
+
+    suspend fun stop() {
+        flush()
+        state = state.copy(running = false)
+        publish(state)
+    }
+}

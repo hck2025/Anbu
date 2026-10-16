@@ -1,0 +1,21 @@
+<resources>
+    <string name="collector_debug_title">수집 서비스 디버그</string>
+    <string name="collector_debug_safety">강제 활동은 시험 기록만 저장해요. 알람 예약과 문자 발송은 하지 않아요.</string>
+    <string name="collector_running">서비스 실행 중</string>
+    <string name="collector_stopped">서비스 정지</string>
+    <string name="collector_level">신호 등급: %1$s</string>
+    <string name="collector_last_signal">마지막 신호: %1$s</string>
+    <string name="collector_last_activity">마지막 활동: %1$s</string>
+    <string name="collector_threshold">임계값: %1$d분</string>
+    <string name="collector_deadline_preview">마감 예상 시각(예약 전): %1$s</string>
+    <string name="collector_buffered">버퍼 이벤트: %1$d개</string>
+    <string name="collector_database_count">DB 원시 이벤트: %1$d개</string>
+    <string name="collector_saved_activity">저장된 활동: %1$s</string>
+    <string name="collector_none">없음</string>
+    <string name="collector_failed">수집 또는 저장에 실패했어요. 서비스를 중지하고 다시 시작해 주세요.</string>
+    <string name="collector_start">권한 확인 후 시작</string>
+    <string name="collector_stop">서비스 중지</string>
+    <string name="collector_simulate">활동 시나리오 (DryRun)</string>
+    <string name="collector_flush">버퍼 저장</string>
+    <string name="collector_refresh">DB 기록 확인</string>
+</resources>

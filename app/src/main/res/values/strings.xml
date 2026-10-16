@@ -1,5 +1,9 @@
 <resources>
     <string name="app_name">안부지킴이</string>
+    <string name="collector_channel">활동 감지 서비스</string>
+    <string name="collector_notification_title">안부 감지 신호를 확인하고 있어요</string>
+    <string name="collector_notification_text">휴대폰의 활동 신호를 확인해요. 눌러서 앱을 열 수 있어요.</string>
+    <string name="collector_fgs_purpose">기기 내 잠금 해제·충전·걸음·움직임 신호로 장시간 무활동을 확인하기 위한 수집</string>
     <string name="settings_title">설정</string>
     <string name="guardian_settings_title">보호자 설정</string>
     <string name="detection_settings_title">감지 설정</string>
