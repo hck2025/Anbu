@@ -41,6 +41,8 @@ android {
 }
 
 ksp {
+    // Issue #13: suspend DAO의 Java Continuation 서명 충돌을 피한다.
+    arg("room.generateKotlin", "true")
     arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.absolutePath)
 }
 
