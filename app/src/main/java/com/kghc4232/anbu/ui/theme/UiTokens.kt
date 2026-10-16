@@ -4,6 +4,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -24,6 +25,9 @@ object AnbuUiTypography {
     val switchStatus = Typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
     val captionOn = TextStyle(fontSize = 15.sp, lineHeight = 21.sp)
     val captionOff = captionOn.copy(lineHeight = 20.25.sp, letterSpacing = (-0.2).sp)
+    val welcomeItemLabel = Typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+    val onboardingProgress = Typography.bodyMedium.copy(fontWeight = FontWeight.Bold)
+    val onboardingLater = Typography.bodyMedium.copy(textDecoration = TextDecoration.Underline)
 }
 
 object AnbuOpacity {
@@ -32,4 +36,5 @@ object AnbuOpacity {
     const val activePill = 0.24f
     const val inactiveOuter = 0.50f
     const val inactiveInner = 0.70f
+    const val welcomeOuter = 0.40f
 }
