@@ -3,6 +3,8 @@ package com.kghc4232.anbu.ui.theme
 import androidx.compose.ui.unit.dp
 
 object Spacing {
+    val settingsRow = 72.dp
+    val settingsChoice = 56.dp
     val none = 0.dp
     val xs = 8.dp
     val sm = 12.dp
