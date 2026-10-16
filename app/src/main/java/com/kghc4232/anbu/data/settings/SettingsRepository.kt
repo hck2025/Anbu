@@ -41,6 +41,14 @@ private object Keys {
 }
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+    suspend fun saveCollectorState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
+        dataStore.edit {
+            it[Keys.lastActivityTs] = activity
+            it[Keys.lastStepRaw] = raw
+            it[Keys.lastBootStamp] = boot
+            it[Keys.lastHeartbeatTs] = heartbeat
+        }
+    }
     val settings: Flow<SettingsSnapshot> = dataStore.data.map { preferences ->
         SettingsSnapshot(
             baseThresholdMin = preferences[Keys.baseThresholdMin] ?: 360,

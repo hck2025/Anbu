@@ -1,0 +1,114 @@
+package com.kghc4232.anbu.collector
+
+import com.kghc4232.anbu.data.db.*
+import com.kghc4232.anbu.data.settings.SettingsSnapshot
+import com.kghc4232.anbu.logic.*
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+import java.time.Instant
+import java.time.ZoneId
+
+class CollectorEngineTest {
+    private class FakeClock(var now: Long = Instant.parse("2026-10-16T03:29:00Z").toEpochMilli()) : Clock {
+        override fun nowMillis() = now
+    }
+    private class FakeStore(var snapshot: SettingsSnapshot = SettingsSnapshot(sleepStartMin = 0, sleepEndMin = 0)) : CollectorStore {
+        val events = mutableListOf<ActivityEvent>()
+        val gaps = mutableListOf<GapLog>()
+        val slots = mutableListOf<SlotSummary>()
+        var alertAt: Long? = null
+        var monitoringGap = false
+        override suspend fun settings() = snapshot
+        override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
+            snapshot = snapshot.copy(lastActivityTs = activity, lastStepRaw = raw, lastBootStamp = boot, lastHeartbeatTs = heartbeat)
+        }
+        override suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean) { snapshot = snapshot.copy(signalLevel = level, lockSecure = lockSecure) }
+        override suspend fun insertEvent(event: ActivityEvent) { events += event }
+        override suspend fun insertGap(gap: GapLog) { gaps += gap }
+        override suspend fun hasMonitoringGap(start: Long, end: Long) = monitoringGap
+        override suspend fun openAlertTime() = alertAt
+        override suspend fun addSlot(slot: SlotSummary) { slots += slot }
+        override suspend fun rawEventCount() = events.size
+    }
+    private fun engine(store: FakeStore, clock: FakeClock, raw: Boolean = true) = CollectorEngine(
+        store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), raw, {})
+
+    @Test fun screenOnAloneAndShortScreenSessionsDoNotCount() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
+        engine.start(false, false, false)
+        assertEquals(SignalLevel.MINIMAL, store.snapshot.signalLevel)
+        engine.signal(SignalType.SCREEN_ON)
+        clock.now += 59_000
+        engine.signal(SignalType.SCREEN_OFF)
+        assertTrue(store.events.isEmpty())
+        engine.signal(SignalType.SCREEN_ON)
+        clock.now += 60_000
+        engine.signal(SignalType.SCREEN_OFF)
+        assertEquals(EventType.UNLOCK, store.events.single().type)
+        assertEquals(clock.now, store.snapshot.lastActivityTs)
+        assertEquals(1, store.slots.sumOf { it.eventCount })
+    }
+
+    @Test fun alertTriggeredScreenDoesNotBecomeAnUnlock() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
+        engine.start(false, true, false)
+        store.alertAt = clock.now - 9_000
+        engine.signal(SignalType.SCREEN_ON)
+        clock.now += 60_000
+        engine.signal(SignalType.SCREEN_OFF)
+        assertTrue(store.events.isEmpty())
+        assertEquals(SignalLevel.BASIC, store.snapshot.signalLevel)
+    }
+
+    @Test fun rebootedCounterUsesPureDeltaAndPersistsBaseline() = runTest {
+        val store = FakeStore(SettingsSnapshot(lastStepRaw = 100, lastBootStamp = 1_000_000))
+        val clock = FakeClock(); val engine = engine(store, clock)
+        engine.start(true, true, true)
+        engine.signal(SignalType.STEP_DELTA, 3, 2_000_000)
+        engine.signal(SignalType.STEP_DELTA, 5, 2_000_000)
+        engine.flush()
+        assertEquals(listOf(3, 2), store.events.map { it.value })
+        assertEquals(5, store.slots.sumOf { it.stepSum })
+        assertEquals(5, store.snapshot.lastStepRaw)
+        assertEquals(2_000_000L, store.snapshot.lastBootStamp)
+        assertEquals(SignalLevel.FULL, store.snapshot.signalLevel)
+    }
+
+    @Test fun firstCounterSampleIsNotActivityAndFiveMinuteFlushIsEventDriven() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
+        engine.start(true, false, true)
+        engine.signal(SignalType.STEP_DELTA, 120, 2_000_000)
+        assertTrue(store.events.isEmpty())
+        clock.now += 300_000
+        engine.signal(SignalType.STEP_DELTA, 122, 2_000_000)
+        assertEquals(2, store.slots.single().stepSum)
+        assertEquals(122, store.snapshot.lastStepRaw)
+    }
+
+    @Test fun flushRetainsSlotBoundariesAndReleaseDisablesRawEvents() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw = false)
+        engine.start(false, false, true)
+        engine.signal(SignalType.USER_PRESENT)
+        clock.now += 60_000
+        engine.signal(SignalType.CHARGE_ON)
+        engine.stop()
+        assertTrue(store.events.isEmpty())
+        assertEquals(2, store.slots.size)
+        assertNotEquals(store.slots[0].slot, store.slots[1].slot)
+        assertEquals(2, store.slots.sumOf { it.eventCount })
+        assertEquals(clock.now, store.snapshot.lastActivityTs)
+    }
+
+    @Test fun gapReliabilityAndTriggeredAlertArePreserved() = runTest {
+        val clock = FakeClock()
+        val store = FakeStore(SettingsSnapshot(lastActivityTs = clock.now - 3_600_000, sleepStartMin = 0, sleepEndMin = 0))
+        store.monitoringGap = true; store.alertAt = clock.now - 120_000
+        val engine = engine(store, clock)
+        engine.start(false, true, true)
+        engine.signal(SignalType.MOTION)
+        assertEquals(60, store.gaps.single().gapMin)
+        assertFalse(store.gaps.single().reliable)
+        assertTrue(store.gaps.single().triggeredAlert)
+    }
+}

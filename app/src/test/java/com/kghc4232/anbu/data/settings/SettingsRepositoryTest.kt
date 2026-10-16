@@ -23,6 +23,18 @@ import org.junit.rules.TemporaryFolder
 class SettingsRepositoryTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
+    @Test fun collectorFlushPreservesUserSettingsAndPersistsCompleteSnapshot() = runTest {
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope,
+            produceFile = { File(temporaryFolder.root, "collector.preferences_pb") })
+        val repository = SettingsRepository(store)
+        repository.setWaitMinutes(5)
+        repository.setMonitoringEnabled(true)
+        val before = repository.settings.first()
+        repository.saveCollectorState(activity = 1_000L, raw = 12, boot = 500L, heartbeat = 2_000L)
+        assertEquals(before.copy(lastActivityTs = 1_000L, lastStepRaw = 12,
+            lastBootStamp = 500L, lastHeartbeatTs = 2_000L), repository.settings.first())
+    }
+
     @Test fun defaultsMatchAllTwentyOneDocumentedKeys() = runTest {
         val store = PreferenceDataStoreFactory.create(scope = backgroundScope,
             produceFile = { File(temporaryFolder.root, "defaults.preferences_pb") })
