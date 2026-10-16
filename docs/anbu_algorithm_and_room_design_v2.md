@@ -17,6 +17,7 @@
 | v1 | 최초 설계: 고정 임계값 + 개인 적응형 임계값, 단계적 알림 |
 | v2 | 저사양·구형 폰 대응: 모니터링 공백(`monitoring_gap`), 신호 등급(FULL/BASIC/MINIMAL), 마감 시각 알람, 알림 단계의 절대 시각 + 따라잡기, 대기 시간 3/5/10분 |
 | **v2.1** | Codex Cloud 개발용 최신화 (아래 7가지) |
+| v2.1 결정 동기화 (2026-10-16) | PR #15에 맞춰 §3-2 DAO 쓰기 반환형 정정. §9 D-11·D-14 상태 동기화, D-19·D-20·D-21 추가. Entity·SQL·스키마·알고리즘 값 변경 없음 |
 
 **v2.1 변경 상세**
 
@@ -204,27 +205,27 @@ data class PersonalThreshold(
 ```kotlin
 @Dao
 interface ActivityDao {
-    @Insert suspend fun insertEvent(e: ActivityEvent)          // LOG_RAW_EVENTS 빌드에서만 호출
+    @Insert suspend fun insertEvent(e: ActivityEvent): Long          // LOG_RAW_EVENTS 빌드에서만 호출
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertSlotIfAbsent(s: SlotSummary)
+    suspend fun insertSlotIfAbsent(s: SlotSummary): Long
     @Query("UPDATE slot_summary SET eventCount = eventCount + :n, stepSum = stepSum + :steps " +
            "WHERE dayKey = :dayKey AND slot = :slot")
-    suspend fun bumpSlot(dayKey: Int, slot: Int, n: Int, steps: Int)
+    suspend fun bumpSlot(dayKey: Int, slot: Int, n: Int, steps: Int): Int
 
-    @Insert suspend fun insertGap(g: GapLog)
+    @Insert suspend fun insertGap(g: GapLog): Long
     @Query("SELECT gapMin FROM gap_log WHERE dayType = :dayType AND endTs >= :sinceTs " +
            "AND triggeredAlert = 0 AND reliable = 1 ORDER BY gapMin")
     suspend fun gapMinutesSince(dayType: Int, sinceTs: Long): List<Int>
 
-    @Insert suspend fun insertMonitoringGap(g: MonitoringGap)
+    @Insert suspend fun insertMonitoringGap(g: MonitoringGap): Long
     @Query("SELECT COUNT(*) FROM monitoring_gap WHERE startTs < :endTs AND endTs > :startTs")
     suspend fun overlapsMonitoringGap(startTs: Long, endTs: Long): Int
     @Query("SELECT COALESCE(SUM(endTs - startTs), 0) FROM monitoring_gap WHERE endTs >= :sinceTs")
     suspend fun unmonitoredMillisSince(sinceTs: Long): Long          // 서비스 생존율 계산용
 
     @Insert suspend fun insertAlert(a: AlertLog): Long
-    @Update suspend fun updateAlert(a: AlertLog)
+    @Update suspend fun updateAlert(a: AlertLog): Int
     @Query("SELECT * FROM alert_log WHERE resolvedAt IS NULL ORDER BY triggeredAt DESC LIMIT 1")
     suspend fun openAlert(): AlertLog?
     @Query("SELECT * FROM alert_log WHERE id = :id")                                   // [신규]
@@ -236,12 +237,12 @@ interface ActivityDao {
 
     @Query("SELECT * FROM personal_threshold WHERE dayType = :dayType")
     suspend fun threshold(dayType: Int): PersonalThreshold?
-    @Upsert suspend fun saveThreshold(t: PersonalThreshold)         // Room 2.5+ 에서 지원. 안 되면 REPLACE 삽입으로 대체
+    @Upsert suspend fun saveThreshold(t: PersonalThreshold): Long         // Room 2.5+ 에서 지원. 안 되면 REPLACE 삽입으로 대체
 
-    @Query("DELETE FROM activity_event WHERE ts < :ts") suspend fun purgeEvents(ts: Long)
-    @Query("DELETE FROM slot_summary WHERE dayKey < :dayKey") suspend fun purgeSlots(dayKey: Int)
-    @Query("DELETE FROM gap_log WHERE endTs < :ts") suspend fun purgeGaps(ts: Long)
-    @Query("DELETE FROM monitoring_gap WHERE endTs < :ts") suspend fun purgeMonitoringGaps(ts: Long)
+    @Query("DELETE FROM activity_event WHERE ts < :ts") suspend fun purgeEvents(ts: Long): Int
+    @Query("DELETE FROM slot_summary WHERE dayKey < :dayKey") suspend fun purgeSlots(dayKey: Int): Int
+    @Query("DELETE FROM gap_log WHERE endTs < :ts") suspend fun purgeGaps(ts: Long): Int
+    @Query("DELETE FROM monitoring_gap WHERE endTs < :ts") suspend fun purgeMonitoringGaps(ts: Long): Int
 }
 ```
 
@@ -786,14 +787,17 @@ closeGap(now):
 | D-08 | 임계값 수치(분위수 95%, 여유계수 1.3, 하한 3/4/6h, 상한 12h, 피드백 +15/최대 90/주간 감쇠 15) | 잠정     | 베타 데이터로 조정 |
 | D-09 | 대기 시간 옵션 | 승인     | 3/5/10분 (1분 삭제, 기본 3분) |
 | D-10 | 폰트 | 잠정     | 시스템 기본 폰트. Noto Sans KR 번들은 앱 용량과 함께 나중에 결정. 다운로드형 폰트는 사용하지 않음 |
-| D-11 | Room 테스트 환경 | **미결** | 기본은 `androidTest`(로컬, MANUAL_REQUIRED). Robolectric 도입은 별도 승인 |
+| D-11 | Room 테스트 환경 | 승인 | `androidTest`를 로컬 에뮬레이터/기기에서 실행한다. PR #15의 IT-01/02 포함 계측 8개 PASSED(XML 근거는 PROGRESS.md). 실행 환경이 없으면 MANUAL_REQUIRED. Robolectric 도입은 별도 승인 |
 | D-12 | 공휴일 처리 | 잠정     | 토·일만 주말 |
 | D-13 | SMS 재시도 | 잠정     | 1회, 5분 뒤 |
-| D-14 | targetSdk, 원스토어 요구 targetSdk | 잠정     | 현재 템플릿 기본값(compileSdk 37, targetSdk 37)을 유지한다. WP-08 시작 전에 재검토한다(최신 OS의 백그라운드·알람·포그라운드 서비스 제한이 targetSdk를 따라 적용되므로). 원스토어의 targetSdk 요건은 확인하지 못했다.|
+| D-14 | targetSdk, 원스토어 요구 targetSdk | 잠정 | compileSdk 37 / targetSdk 37을 유지하며 WP-08 시작 전에 재검토한다. 최신 OS의 백그라운드·알람·포그라운드 서비스 제한이 targetSdk를 따라 적용되므로 공식 문서와 기기 검증을 근거로 사람이 결정한다. 원스토어의 targetSdk 요건은 미확인 |
 | D-15 | DB 마이그레이션 정책 | 승인     | 첫 베타 배포 전까지 destructive 허용, 이후 정식 Migration 필수 |
 | D-16 | SMS 이후 사용자가 응답했을 때 보호자에게 정정 문자 | **미결** | 구현하지 않음. `lateAckAt`만 기록 |
 | D-17 | 홈 화면 통계 카드 구조, 캡션 글자 크기 | 잠정     | ON 시안 구조(아이콘/라벨/값 세로 배치), 캡션 15sp(시안). 접근성 검토 시 16sp 상향 검토 |
 | D-18 | 알림 채널(소리/중요도) 설정 | **미결** | 채널 설정은 생성 후 앱이 바꿀 수 없으므로 출시 전 확정. 개발 중에는 앱 삭제 후 재설치로 초기화 |
+| D-19 | Room DAO 쓰기 메서드 반환형 | 승인 | [PR #15](https://github.com/hck2025/Anbu/pull/15)의 사람 승인 및 구현을 근거로 삽입·Upsert는 Long, 수정·삭제는 Int 반환. Repository는 새 반환값을 무시해 Unit API 유지. SQL·Entity·DB version 1 변경 없음 |
+| D-20 | Room KSP Kotlin 생성 옵션 | 잠정 | `room.generateKotlin=true`로 Java DAO의 Continuation 서명 충돌 해소(PR #15, Room 2.6.1). 로컬 JVM·빌드·계측 검증 통과. Room 버전 상향 시 옵션 필요성과 생성 코드 호환성을 재검토 |
+| D-21 | 라이브러리 유입 매니페스트 권한 확인 | 승인 | 라이브러리 유입 권한은 병합 매니페스트 기준으로 확인하고 `INTERNET`은 없어야 한다. 새 권한 승인 범위는 AGENTS.md §5 및 해당 WP를 따른다 |
 
 ---
 
