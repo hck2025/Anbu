@@ -3,13 +3,13 @@
 > 저장 위치: `docs/PROGRESS.md`
 > 이 파일은 **Cloud 대화에서 로컬 Codex로 넘어오며 사라지는 작업 문맥을 대신한다.** 아래 "확인 필요" 표시는 사람이 첫 실행 전에 채우거나 Codex가 `git log`·PR 목록으로 확인한다.
 
-## 최신 DIGEST (2026-10-16 17:48 KST)
+## 최신 DIGEST (2026-10-16 18:36 KST)
 
-- 완료: WP-06 [PR #15](https://github.com/hck2025/Anbu/pull/15) 계측 8개(IT-01/02 포함) PASSED, [XML 근거](verification/wp06-connected-2026-10-16.xml) 보존·Ready for review 전환. 결정 동기화 [PR #16](https://github.com/hck2025/Anbu/pull/16) 생성. PR #1은 요청 코멘트와 함께 닫고 브랜치 보존.
-- 진행 중/막힘: PR #14 OPEN·미병합으로 WP-05 미착수. WP-08은 D-14 결정·PR #15 병합 전 보류. 자동 병합 없음.
-- 결정 필요: D-14 [질문] targetSdk 확정? [선택지 A: 37 유지 / B: 36으로 낮춤] [권장: A, [공통 제한](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)은 36에도 적용되므로 37 유지 후 API 37 소리·복구 검증을 거쳐 사람 확정]. 상세는 PROGRESS.md "결정 필요"에 기록. 설정 변경 없음.
-- 사람이 할 일: PR #14/#15/#16 검토·병합, D-14 결정, 원스토어 요건(D-02/D-06/D-14) 확인, API 36/37 및 MT-xx·G-1/G-2 시험(MANUAL_REQUIRED).
-- 다음 작업: PR #14 병합 후 main 최신에서 WP-05(codex/5-settings). D-14 결정 및 PR #15 병합 후에만 WP-08.
+- 완료: D-14 승인·운영 문서 [PR #17](https://github.com/hck2025/Anbu/pull/17). WP-05 [PR #18](https://github.com/hck2025/Anbu/pull/18)(JVM 50개·lint·APK PASSED, 화면 실행 확인). WP-08 [PR #19](https://github.com/hck2025/Anbu/pull/19)(JVM 57개·계측 8개·lint·APK PASSED, 서비스·알림·DB·정상 종료 확인).
+- 진행 중/막힘: PR #17/#18/#19 검토 대기. WP-09는 WP-08 병합 전 미착수. 자동 병합 없음.
+- 결정 필요: 신규 없음. D-14는 A(37 유지) 승인, D-02/D-03은 잠정으로 정정. 기존 D-06/D-16/D-18 미결 유지.
+- 사람이 할 일: PR 검토·병합, API 36/37 및 실기기 시험(MANUAL_REQUIRED), API 37 G-1/G-2, 출시 전 원스토어 요건 확인.
+- 다음 작업: WP-08 병합 후 WP-09. 이번 세션은 WP-05·WP-08까지 완료하고 종료.
 
 ## WP 상태
 
@@ -19,11 +19,11 @@
 | WP-01 의존성·테마 | 완료 | #2, #4, #7 | 아이콘(WP-02)·docs 정정 포함 |
 | WP-02 아이콘 | 완료(사람) | #4 | 32개 모두 있음 |
 | WP-03 내비·컴포넌트·홈·본인 확인 | 완료 | #10, #11 | 두 PR 모두 MERGED |
-| WP-04 환영·온보딩 | PR 검토 대기 | #14 | OPEN, non-Draft. 병합 전이므로 기존 작업 유지 |
-| WP-05 설정 3화면 | 미착수 | | 작업 4에서 gh pr view 14 재확인: OPEN, mergedAt=null. 요청한 병합 선행 조건 미충족 |
-| WP-06 Room·DataStore | 검증 완료, 검토 대기 | #15 | JVM 50개 및 계측 8개(IT-01/02 포함) PASSED |
+| WP-04 환영·온보딩 | 완료 | #14 | MERGED 2026-10-16 |
+| WP-05 설정 3화면 | 구현·검증 완료, 검토 대기 | #18 | JVM 50개·lint·APK PASSED, Android 15 UI 실행 |
+| WP-06 Room·DataStore | 완료 | #15 | MERGED, JVM 50개 및 계측 8개 PASSED |
 | WP-07 판정 순수 로직 | 완료 | #6 | 테스트 40개 통과 |
-| WP-08 수집 서비스 | 보류 | | D-14 사람 결정 및 PR #15 병합 필요 |
+| WP-08 수집 서비스 | 구현·검증 완료, 검토 대기 | #19 | JVM 57개·계측 8개·lint·APK PASSED, Android 15 서비스·알림·DB 확인 |
 | WP-09 하트비트·복구 | 대기 | | |
 | G-1 24시간 생존 시험 | 대기 | | 사람 |
 | WP-10 마감 알람·알림 단계 | 대기 | | |
@@ -42,10 +42,11 @@
 
 ## 확정된 규칙·결정
 
-- D-01 minSdk 26(잠정), D-09 대기 3/5/10분(승인), D-11 Room 테스트는 androidTest(승인), D-14 targetSdk 37 유지, **WP-08 시작 전 재검토**(잠정), D-15 첫 베타 전 destructive migration(승인), D-17 홈 통계 카드 구조 통일(한 줄 헤더)
-- D-19 승인: PR #15의 DAO 쓰기 반환형 Long(삽입/Upsert)/Int(수정·삭제) 유지. 설계 문서 §3-2 및 §9 동기화는 PR #16에서 검토 중.
-- D-20 잠정: Room KSP `room.generateKotlin=true`. Room 버전 상향 시 재검토. D-21 승인: 라이브러리 유입 권한은 병합 매니페스트 기준, INTERNET 없음. PR #16에 반영.
-- 미결: D-06(SEND_SMS 원스토어 정책, WP-12를 막음), D-02, D-03, D-16, D-18
+- D-01 minSdk 26(잠정), D-09 대기 3/5/10분(승인), D-11 Room 테스트는 androidTest(승인), D-14 targetSdk 37 유지(사람 결정 A 승인, API 37 G-1/G-2 검증·출시 전 원스토어 요건 확인, 문제 발생 시 36 재검토 가능), D-15 첫 베타 전 destructive migration(승인), D-17 홈 통계 카드 구조 통일(한 줄 헤더)
+- D-19 승인: PR #15의 DAO 쓰기 반환형 Long(삽입/Upsert)/Int(수정·삭제) 유지. 설계 문서 §3-2 및 §9 동기화 PR #16 MERGED.
+- D-20 잠정: Room KSP `room.generateKotlin=true`. Room 버전 상향 시 재검토. D-21 승인: 라이브러리 유입 권한은 병합 매니페스트 기준, INTERNET 없음. PR #16 병합으로 반영됨.
+- 미결: D-06(SEND_SMS 원스토어 정책, WP-12를 막음), D-16, D-18
+- D-02 잠정: specialUse + 용도 property. D-03 잠정: SCHEDULE_EXACT_ALARM + 안내 + 부정확 알람 폴백. 미결 표기는 잘못된 기록으로 정정. WP-08~10 구현 시 정책 상수/객체 한 곳에서 교체 가능하게 둔다.
 - 시안 우선순위: 홈 ON/OFF만 HTML 우선. 본인 확인·온보딩 등은 가이드 텍스트 사양 우선(HTML은 시각 참고)
 - 병합된 매니페스트에 라이브러리 유입 권한 있음(WAKE_LOCK, ACCESS_NETWORK_STATE, RECEIVE_BOOT_COMPLETED, FOREGROUND_SERVICE, DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION). `INTERNET`은 없어야 한다.
 - 전화번호 유효성: 정규화 후 ASCII 숫자 10~11자리(PR #15의 Issue 지정 기록 확인, 기존 구현 유지)
@@ -55,7 +56,11 @@
 
 ## 결정 필요
 
-- D-14 [질문] WP-08~WP-12의 targetSdk를 어떻게 확정할까요? [선택지 A: 37 유지 / B: 36으로 낮춤] [권장: A, 공통 제한은 36에서도 적용되므로 현재 37을 유지하되 API 37 소리 단계·복구 검증과 원스토어 요건 확인 후 사람이 확정]. 이 권장은 승인 결정이 아니다. D-14 결정 및 PR #15 병합 전 WP-08을 시작하지 않는다.
+- 없음(이번 D-14 결정과 별개인 D-06/D-16/D-18은 기존 미결 유지).
+
+## 해결된 결정 / D-14 검토 근거
+
+- D-14 해결됨: 사람 결정 A 승인, targetSdk 37 유지. WP-08 이후 서비스·알람·소리는 API 37의 G-1/G-2로 검증하고 원스토어 요건은 출시 전 사람이 확인한다. 문제 발생 시 36 하향 재검토 가능. 이번 작업에서 SDK/버전 변경 없음.
 - 확인 방법·상태: 2026-10-16 developer.android.com 공식 문서 직접 열람 PASSED. 아래는 읽기 전용 검토 자료이며 코드·targetSdk·compileSdk·권한·알람 방식·FGS 타입을 변경하지 않았다. Android 15 에뮬레이터의 Room 테스트 통과는 API 36/37 서비스·알람 검증을 의미하지 않는다.
 
 | 관련 WP / 항목 | 공식 문서에서 확인한 적용 조건 | 이 앱의 검토 사항·37/36 비교 |
@@ -114,24 +119,72 @@
 | it01_triggeredGapsAreExcludedAndSamplesAreSorted | PASSED |
 | ExampleInstrumentedTest.useAppContext | PASSED |
 
-## 열린 PR
+## PR 상태
 
-| PR | 내용 | 상태 |
+| PR | 상태 | mergeable |
 |---|---|---|
-| #15 | WP-06 Room·DataStore | JVM・계측 검증 완료, Ready for review 전환 확인 |
-| #14 | WP-04 환영·온보딩 | OPEN, non-Draft |
-| #16 | 설계 문서 결정 동기화 | OPEN, main 기준 설계 문서 1파일만 변경 |
+| #14 | MERGED | UNKNOWN(병합 완료) |
+| #15 | MERGED | UNKNOWN(병합 완료) |
+| #16 | MERGED | UNKNOWN(병합 완료) |
+| #17 | OPEN — D-14 승인 및 운영 문서 | 최종 gh 조회 참조 |
+| #18 | OPEN — WP-05 설정 화면 | 최종 gh 조회 참조 |
+| #19 | OPEN — WP-08 수집 서비스 | 최종 gh 조회 참조 |
 
 ## 사람이 해야 하는 일 (Codex가 대신할 수 없음)
 
 - 실기기 시험(MT-xx), G-1 24시간 생존 시험, G-2 밤샘 시험(DryRun)
-- 결정 D-06, D-02, D-03, D-14, D-16, D-18
+- 결정 D-06, D-16, D-18. D-02/D-03은 잠정 구현 후 정책 확인, D-14는 해결됨.
 - PR 병합, `needs-human` 라벨 정리
 - 원스토어 정책·공식 문서 확인 결과를 결정 기록에 반영
 
 ## 다음 작업 (Codex가 이어서 할 것)
 
-1. WP-06 IT-01/02 PASSED. PR #15는 사람 검토·병합 대기.
-2. WP-04 PR #14가 main에 병합되면 main 최신에서 codex/5-settings 브랜치를 만들어 WP-05 진행. 현재 미병합이므로 시작하지 않았다.
-3. WP-06 PR #15의 사람 병합과 D-14 사람 결정 후에만 WP-08(수집 서비스)로 간다. 자동 병합하지 않는다.
-4. 문서 동기화 PR #16은 main SHA 2842e2b08ce22dec2372579975c11b2e692f03a7 기준. PowerShell 비교 검사 PASSED: 모든 DAO 시그니처가 PR #15 구현과 일치, SQL 문자열 동일, §0·§3-2·§9 외 설계 내용 동일. PROGRESS 및 XML은 PR #15에서 관리하여 PR #16과 중복 추가 충돌을 피한다. 기존 AGENTS.md·IDE 설정·미추적 운영 문서는 커밋하지 않았다.
+1. PR #17/#18/#19 사람 검토·병합 대기. main 직접 push·자동 병합 없음.
+2. WP-08 PR #19 병합 후에만 WP-09 진행. 이번 세션에서 WP-09는 시작하지 않았다.
+3. D-03 실제 알람 권한·안내·부정확 알람 폴백은 WP-10에서 정책 객체 한 곳으로 구현. WP-08은 마감 preview만 제공.
+4. API 37 서비스·알람·소리는 G-1/G-2에서 검증, 원스토어 targetSdk 요건은 출시 전 사람이 확인. 문제 발생 시 D-14의 36 하향 재검토는 별도 승인 후.
+
+## WP-05 세션 검증 (2026-10-16)
+
+- main f72b95d 기준 codex/5-settings. PR #14/#15 모두 MERGED로 선행 저장소 의존 불필요(정적 UI/콜백만).
+- testDebugUnitTest PASSED(50개), lintDebug PASSED(오류 0, 경고 30), assembleDebug PASSED.
+- Android 15 emulator-5554: 설정/보호자/감지 3화면 이동, 빈 입력 오류, 시간 선택 대화상자, 9시간·5분 선택, 문자 확인·취소, 글꼴 1.5 화면·스크롤 확인. 최종 입력 필드는 64dp·2dp 테두리. 캡처: [PR #18 검증 자료](https://github.com/hck2025/Anbu/tree/codex/5-settings/docs/verification/wp05).
+- 시안 차이: 시스템 폰트와 Theme 토큰, Material 3 시간 선택기. HTML 대신 가이드 우선으로 하단 저장 고정·본문 스크롤. 실제 SMS는 없어 발송 완료 스낵바 대신 준비 중 안내. 상태는 화면 세션에서만 유지, 저장소·권한 연결은 WP-11.
+- 매니페스트·의존성·버전·logic 변경 없음. 실기기/전체 화면 fontScale 2.0 MANUAL_REQUIRED.
+
+## WP-08 세션 검증 (2026-10-16)
+
+- main f72b95d 기준 codex/8-collector, PR #19. PR #15 MERGED 확인 후 착수. WP-05와 별도 브랜치다.
+- testDebugUnitTest: PASSED — 57개/실패 0/오류 0. 새 수집 엔진 6개 + 설정 수집 상태 일괄 저장/사용자 설정 보존 1개. FakeClock 사용, logic/은 수정하지 않음.
+- lintDebug: PASSED — 오류 0, 경고 38. assembleDebug: PASSED. assembleDebugAndroidTest: PASSED.
+- connectedDebugAndroidTest: PASSED — API 35/Android 15 emulator-5554, IT-01/02 포함 8개/실패 0/오류 0/건너뜀 0.
+- processReleaseMainManifest / compileReleaseKotlin: PASSED. release DEBUG=false 및 DebugActivity/INTERNET/SEND_SMS 없음 확인.
+- 실제 화면: 사용자 시작 → specialUse FGS(isForeground=true, type 0x40000000)·알림 서랍 → MINIMAL 폴백 → DryRun 활동·충전 수신 → 실제 Room COUNT(*) 조회 → flush·정상 중지 확인. 최종 DB 5개, 마지막 활동과 저장된 시각 18:33:04 일치. 종료 후 활성 서비스 없음.
+- XML·화면·방법: [WP-08 검증 기록](verification/wp08/README.md). 중간 offline/authorizing 구간은 통과로 세지 않고 재연결 후 최종 APK에서 다시 확인했다.
+- API 36/37, 실제 걸음/트리거 센서, 재부팅·제조사 절전·실기기 MT-xx·G-1/G-2: MANUAL_REQUIRED. Android 15 결과로 대체하지 않는다.
+- D-02는 manifest 타입을 읽는 CollectorServicePolicy로 교체 지점 집중. D-03은 잠정 방침을 유지하고 실제 알람 예약은 WP-10 범위로 남김. AlarmGateway는 메모리 preview 구현만 사용한다.
+- 허용 목록 내 ACTIVITY_RECOGNITION/POST_NOTIFICATIONS/FOREGROUND_SERVICE/FOREGROUND_SERVICE_SPECIAL_USE만 추가. DB 스키마·Room/Kotlin/AGP/KSP/Gradle/SDK·의존성 변경 없음. BuildConfig 생성 활성화만 추가, 원시 이벤트는 debug에서만 저장. 실제 SMS 구현 없음.
+- 서비스 시작은 debug 화면의 보이는 사용자 동작에만 연결. 앱 ON/OFF/설정/알림 응답 연결은 WP-11, 자동 복구/Worker/주기 하트비트는 WP-09 범위다. 자동 확인 규칙·대기 시간 변경 없음.
+- 작업 0에서 PR #14/#15/#16은 모두 MERGED, mergeable/mergeStateStatus UNKNOWN(이미 병합된 PR). main을 f72b95d로 fast-forward했다. PR #15 충돌 해결 조건은 발생하지 않았다.
+- PR #17: AGENTS.md 세션 시작 한 줄 및 기존 미추적 DEV_PLAYBOOK/LOCAL_CODEX_CHECKLIST 포함. IDE 설정과 local.properties는 커밋하지 않았다.
+
+### WP-08 재시도 기록 (§5)
+
+1. 초기 컴파일 FAILED. 서로 다른 오류 두 건을 한 번 수정: Int 상수→Long 변환, 현재 core 1.10.1에 없는 ServiceCompat.startForeground 대신 API 29+ 플랫폼 오버로드 분기. 버전 변경 없음. 다음 실행에서 PASSED.
+
+```text
+> Task :app:compileDebugKotlin FAILED
+CollectorEngine.kt:95:87 Argument type mismatch: actual type is 'Int', but 'Long' was expected.
+CollectorNotificationGateway.kt:33:23 Unresolved reference 'startForeground'.
+Execution failed for task ':app:compileDebugKotlin'
+BUILD FAILED in 11s
+```
+
+2. 추가 충전 해제·중지 확인 중 ADB offline/authorizing 발생. 앱 오류로 단정하지 않음. 새 devices 조회로 device 복귀 확인 후 최종 APK 재설치·독립 실행으로 재검증 PASSED. 관련 실패 구간의 오래된 UI XML/캡처는 근거에서 제외. AVD 생성·이미지 다운로드·버전 변경 없음.
+
+```text
+adb.exe: device offline
+adb.exe: device still authorizing
+adb devices -l: emulator-5554 device (새 transport)
+최종 재검증: 서비스 정지 / DB 원시 이벤트 5개 / 저장된 활동 18:33:04
+```
