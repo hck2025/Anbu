@@ -126,9 +126,9 @@
 | #14 | MERGED | UNKNOWN(병합 완료) |
 | #15 | MERGED | UNKNOWN(병합 완료) |
 | #16 | MERGED | UNKNOWN(병합 완료) |
-| #17 | OPEN — D-14 승인 및 운영 문서 | 최종 gh 조회 참조 |
-| #18 | OPEN — WP-05 설정 화면 | 최종 gh 조회 참조 |
-| #19 | OPEN — WP-08 수집 서비스 | 최종 gh 조회 참조 |
+| #17 | OPEN — D-14 승인 및 운영 문서 | MERGEABLE |
+| #18 | OPEN — WP-05 설정 화면 | MERGEABLE |
+| #19 | OPEN — WP-08 수집 서비스 | UNKNOWN(최종 push 직후 조회, 재계산 대기) |
 
 ## 사람이 해야 하는 일 (Codex가 대신할 수 없음)
 
