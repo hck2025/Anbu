@@ -1,5 +1,6 @@
 package com.kghc4232.anbu.ui.navigation
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -9,7 +10,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import kotlinx.coroutines.launch
+import com.kghc4232.anbu.ui.screens.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavHostController
@@ -51,8 +58,23 @@ fun AnbuNavHost(
     fun close() {
         if (!navController.popBackStack()) navController.navigate(AnbuRoutes.Home) { launchSingleTop = true }
     }
+    // WP-05 demo state only; persistent settings and permissions are connected in WP-11 (#9).
+    var guardianName by rememberSaveable { mutableStateOf("") }
+    var guardianPhone by rememberSaveable { mutableStateOf("") }
+    var attemptedSave by rememberSaveable { mutableStateOf(false) }
+    var threshold by rememberSaveable { mutableIntStateOf(360) }
+    var sleepStart by rememberSaveable { mutableIntStateOf(1380) }
+    var sleepEnd by rememberSaveable { mutableIntStateOf(420) }
+    var wait by rememberSaveable { mutableIntStateOf(3) }
+    val snack = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val saved = stringResource(R.string.settings_saved)
+    val preparing = stringResource(R.string.settings_preparing)
+    val testPreparing = stringResource(R.string.settings_test_preparing)
+    fun unavailable() { scope.launch { snack.showSnackbar(preparing) } }
+    Box(modifier.fillMaxSize()) {
     // TODO(WP-11, #12): 온보딩 완료 여부와 열린 알림에 따른 실제 시작 화면 분기.
-    NavHost(navController, startDestination = startDestination, modifier = modifier) {
+    NavHost(navController, startDestination = startDestination, modifier = Modifier) {
         composable(AnbuRoutes.Home) {
             // TODO(WP-11, #9): 실제 상태 연결. 예시 값과 감지 토글 콜백을 교체한다.
             HomeScreen(HomeUiState.Normal(stringResource(R.string.sample_last_activity), stringResource(R.string.sample_steps)),
@@ -93,17 +115,23 @@ fun AnbuNavHost(
             }
         }
         composable(AnbuRoutes.Settings) {
-            // TODO(WP-11, #9): 실제 상태 연결. WP-05 설정 화면을 연결한다.
-            PlaceholderScreen(stringResource(R.string.settings_title), ::close)
+            SettingsMainScreen(SettingsUiState(guardianSummary = guardianName, thresholdMinutes = threshold,
+                sleepStartMinutes = sleepStart, sleepEndMinutes = sleepEnd, waitMinutes = wait), ::close,
+                { navController.navigate(AnbuRoutes.Guardian) }, { navController.navigate(AnbuRoutes.Detection) },
+                ::unavailable, ::unavailable, ::unavailable, ::unavailable)
         }
         composable(AnbuRoutes.Guardian) {
-            // TODO(WP-11, #9): 실제 상태 연결. WP-05 보호자 설정 화면을 연결한다.
-            PlaceholderScreen(stringResource(R.string.guardian_settings_title), ::close)
+            GuardianSettingsScreen(guardianName, guardianPhone, false, { guardianName = it }, { guardianPhone = it },
+                onSave = { attemptedSave = true; if (guardianName.isNotBlank() && guardianPhone.isNotBlank()) scope.launch { snack.showSnackbar(saved) } },
+                onTestSms = { scope.launch { snack.showSnackbar(testPreparing) } }, onBack = ::close,
+                nameError = attemptedSave && guardianName.isBlank(), phoneError = attemptedSave && guardianPhone.isBlank())
         }
         composable(AnbuRoutes.Detection) {
-            // TODO(WP-11, #9): 실제 상태 연결. WP-05 감지 설정 화면을 연결한다.
-            PlaceholderScreen(stringResource(R.string.detection_settings_title), ::close)
+            DetectionSettingsScreen(threshold, sleepStart, sleepEnd, wait, { threshold = it }, { sleepStart = it },
+                { sleepEnd = it }, { wait = it }, { scope.launch { snack.showSnackbar(saved) } }, ::close)
         }
+    }
+    SnackbarHost(snack, Modifier.align(Alignment.BottomCenter))
     }
 }
 

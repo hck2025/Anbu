@@ -3,13 +3,13 @@
 > 저장 위치: `docs/PROGRESS.md`
 > 이 파일은 **Cloud 대화에서 로컬 Codex로 넘어오며 사라지는 작업 문맥을 대신한다.** 아래 "확인 필요" 표시는 사람이 첫 실행 전에 채우거나 Codex가 `git log`·PR 목록으로 확인한다.
 
-## 최신 DIGEST (2026-10-16 17:48 KST)
+## 최신 DIGEST (2026-10-16)
 
-- 완료: WP-06 [PR #15](https://github.com/hck2025/Anbu/pull/15) 계측 8개(IT-01/02 포함) PASSED, [XML 근거](verification/wp06-connected-2026-10-16.xml) 보존·Ready for review 전환. 결정 동기화 [PR #16](https://github.com/hck2025/Anbu/pull/16) 생성. PR #1은 요청 코멘트와 함께 닫고 브랜치 보존.
-- 진행 중/막힘: PR #14 OPEN·미병합으로 WP-05 미착수. WP-08은 D-14 결정·PR #15 병합 전 보류. 자동 병합 없음.
-- 결정 필요: D-14 [질문] targetSdk 확정? [선택지 A: 37 유지 / B: 36으로 낮춤] [권장: A, [공통 제한](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)은 36에도 적용되므로 37 유지 후 API 37 소리·복구 검증을 거쳐 사람 확정]. 상세는 PROGRESS.md "결정 필요"에 기록. 설정 변경 없음.
-- 사람이 할 일: PR #14/#15/#16 검토·병합, D-14 결정, 원스토어 요건(D-02/D-06/D-14) 확인, API 36/37 및 MT-xx·G-1/G-2 시험(MANUAL_REQUIRED).
-- 다음 작업: PR #14 병합 후 main 최신에서 WP-05(codex/5-settings). D-14 결정 및 PR #15 병합 후에만 WP-08.
+- 완료: PR #14/#15/#16 MERGED, main f72b95d 최신화. D-14 승인·운영 문서 PR #17 생성. WP-05 설정 3화면 구현, JVM 50개·lint·assembleDebug PASSED, Android 15 화면 실행 확인.
+- 진행 중/막힘: WP-05 PR 준비. 이후 WP-08을 main 기준 별도 브랜치에서 진행.
+- 결정 필요: 없음(기존 D-06/D-16/D-18 미결 유지).
+- 사람이 할 일: PR 검토·병합, API 37 G-1/G-2 및 실기기 시험, 출시 전 원스토어 요건 확인.
+- 다음 작업: WP-08. WP-09는 WP-08 병합 전 미착수.
 
 ## WP 상태
 
@@ -135,3 +135,11 @@
 2. WP-04 PR #14가 main에 병합되면 main 최신에서 codex/5-settings 브랜치를 만들어 WP-05 진행. 현재 미병합이므로 시작하지 않았다.
 3. WP-06 PR #15의 사람 병합과 D-14 사람 결정 후에만 WP-08(수집 서비스)로 간다. 자동 병합하지 않는다.
 4. 문서 동기화 PR #16은 main SHA 2842e2b08ce22dec2372579975c11b2e692f03a7 기준. PowerShell 비교 검사 PASSED: 모든 DAO 시그니처가 PR #15 구현과 일치, SQL 문자열 동일, §0·§3-2·§9 외 설계 내용 동일. PROGRESS 및 XML은 PR #15에서 관리하여 PR #16과 중복 추가 충돌을 피한다. 기존 AGENTS.md·IDE 설정·미추적 운영 문서는 커밋하지 않았다.
+
+## WP-05 세션 검증 (2026-10-16)
+
+- main f72b95d 기준 codex/5-settings. PR #14/#15 모두 MERGED로 선행 저장소 의존 불필요(정적 UI/콜백만).
+- testDebugUnitTest PASSED(50개), lintDebug PASSED(오류 0, 경고 30), assembleDebug PASSED.
+- Android 15 emulator-5554: 설정/보호자/감지 3화면 이동, 빈 입력 오류, 시간 선택 대화상자, 9시간·5분 선택, 문자 확인·취소, 글꼴 1.5 화면·스크롤 확인. 최종 입력 필드는 64dp·2dp 테두리. 캡처: verification/wp05/.
+- 시안 차이: 시스템 폰트와 Theme 토큰, Material 3 시간 선택기. HTML 대신 가이드 우선으로 하단 저장 고정·본문 스크롤. 실제 SMS는 없어 발송 완료 스낵바 대신 준비 중 안내. 상태는 화면 세션에서만 유지, 저장소·권한 연결은 WP-11.
+- 매니페스트·의존성·버전·logic 변경 없음. 실기기/전체 화면 fontScale 2.0 MANUAL_REQUIRED.
