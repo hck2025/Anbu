@@ -20,16 +20,28 @@ import androidx.core.content.ContextCompat
 import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.R
 import com.kghc4232.anbu.collector.CollectorService
+import com.kghc4232.anbu.recovery.resumeDesiredMonitoring
+import com.kghc4232.anbu.recovery.RecoveryWorkScheduler
+import com.kghc4232.anbu.logic.Params
+import com.kghc4232.anbu.data.settings.SettingsSnapshot
 import com.kghc4232.anbu.ui.theme.AnbuTheme
 import com.kghc4232.anbu.ui.theme.Spacing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /** Debug source set only: no component or scenario UI is packaged in release. */
 class CollectorDebugActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        resumeDesiredMonitoring()
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -41,6 +53,18 @@ class CollectorDebugActivity : ComponentActivity() {
                 var count by remember { mutableIntStateOf(-1) }
                 var persistedAt by remember { mutableLongStateOf(0) }
                 var requestFailed by remember { mutableStateOf(false) }
+                var saved by remember { mutableStateOf(SettingsSnapshot()) }
+                var gapCount by remember { mutableIntStateOf(0) }
+                var latestReason by remember { mutableIntStateOf(-1) }
+                var export by remember { mutableStateOf("") }
+                val exportName = stringResource(R.string.recovery_export_filename)
+                val exportDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                    if (uri != null) scope.launch {
+                        try { withContext(Dispatchers.IO) {
+                            requireNotNull(contentResolver.openOutputStream(uri)).use { it.write(export.toByteArray(Charsets.UTF_8)) }
+                        } } catch (_: Exception) { requestFailed = true }
+                    }
+                }
                 fun command(action: String? = null) {
                     try {
                         val intent = Intent(this, CollectorService::class.java).setAction(action)
@@ -67,6 +91,10 @@ class CollectorDebugActivity : ComponentActivity() {
                         Text(stringResource(R.string.collector_buffered, state.bufferedEvents), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.collector_database_count, count), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.collector_saved_activity, timeLabel(persistedAt)), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.recovery_heartbeat, timeLabel(saved.lastHeartbeatTs)), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.recovery_worker_run, timeLabel(saved.lastSafetyNetRunTs)), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.recovery_alive_since, timeLabel(container.alive.aliveSince)), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.recovery_gap_count, gapCount, latestReason), style = MaterialTheme.typography.bodyMedium)
                         if (state.failed || requestFailed) Text(stringResource(R.string.collector_failed),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                         DebugAction(R.string.collector_start, !state.running) {
@@ -85,7 +113,29 @@ class CollectorDebugActivity : ComponentActivity() {
                                 try {
                                     count = container.collectorStore.rawEventCount()
                                     persistedAt = container.settings.settings.first().lastActivityTs
+                                    saved = container.settings.settings.first()
+                                    val report = JSONObject(container.recoveryReport())
+                                    val gaps = report.getJSONArray("monitoringGaps")
+                                    gapCount = gaps.length()
+                                    latestReason = if (gapCount > 0) gaps.getJSONObject(gapCount - 1).getInt("reason") else -1
                                 } catch (_: Exception) { requestFailed = true }
+                            }
+                        }
+                        DebugAction(R.string.recovery_check_now, true) { RecoveryWorkScheduler.checkNow(this@CollectorDebugActivity) }
+                        DebugAction(R.string.recovery_simulate_gap, !state.running) {
+                            scope.launch {
+                                container.monitoringMutex.withLock {
+                                    val before = container.clock.nowMillis() - (Params.HEARTBEAT_TOLERANCE_MIN + 1) * 60_000L
+                                    container.settings.setLastHeartbeatTs(before)
+                                    container.settings.setMonitoringEnabled(true)
+                                    RecoveryWorkScheduler.checkNow(this@CollectorDebugActivity)
+                                }
+                            }
+                        }
+                        DebugAction(R.string.recovery_export, true) {
+                            scope.launch {
+                                try { export = container.recoveryReport(); exportDocument.launch(exportName) }
+                                catch (_: Exception) { requestFailed = true }
                             }
                         }
                     }

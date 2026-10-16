@@ -105,6 +105,16 @@ class CollectorEngine(
         publish(state)
     }
 
+    suspend fun updateCapabilities(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean) {
+        val level = detectSignalLevel(hasStep, hasMotion, lockSecure)
+        settings = settings.copy(lockSecure = lockSecure)
+        store.saveLevel(level, lockSecure)
+        state = state.copy(level = level,
+            thresholdMinutes = computeThreshold(settings.baseThresholdMin, emptyList(), 0, level).minutes)
+        updateDeadline()
+        publish(state)
+    }
+
     private suspend fun activity(type: SignalType, value: Int, at: Long) {
         if (!isActivity(type, value)) return
         val from = state.lastActivity
@@ -147,10 +157,22 @@ class CollectorEngine(
             store.addSlot(pending.next().value)
             pending.remove()
         }
-        store.saveState(state.lastActivity, lastRaw, lastBoot, at)
+        store.saveState(state.lastActivity, lastRaw, lastBoot, clock.nowMillis())
         lastFlush = at
         state = state.copy(bufferedEvents = 0)
         publish(state)
+    }
+
+    suspend fun heartbeat(recovered: Boolean) {
+        if (recovered) {
+            settings = store.settings()
+            state = state.copy(lastActivity = settings.lastActivityTs)
+            lastRaw = settings.lastStepRaw
+            lastBoot = settings.lastBootStamp
+            screenOnAt = null
+            updateDeadline()
+        }
+        flush()
     }
 
     suspend fun stop() {

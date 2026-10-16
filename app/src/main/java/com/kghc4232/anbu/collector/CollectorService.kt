@@ -9,8 +9,11 @@ import androidx.core.content.ContextCompat
 import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.BuildConfig
 import com.kghc4232.anbu.logic.SignalType
+import com.kghc4232.anbu.logic.RecoveryTrigger
+import com.kghc4232.anbu.recovery.RecoveryWorkScheduler
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 
 class CollectorService : Service() {
@@ -21,6 +24,7 @@ class CollectorService : Service() {
     private var started = false
     private var explicitlyStopped = false
     private var receiverRegistered = false
+    private var destroyed = false
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val type = when (intent.action) {
@@ -43,44 +47,64 @@ class CollectorService : Service() {
             return START_NOT_STICKY
         }
         if (!started) {
-            // Only a visible, user-initiated action starts this service in WP-08.
-            // Worker/boot recovery and periodic heartbeat belong to WP-09.
             CollectorNotificationGateway().startForeground(this)
             started = true
-            steps = AndroidStepReader(this)
-            val capabilities = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) },
-                onMotion = { enqueue(SignalType.MOTION) })
-            val filter = IntentFilter().apply {
-                addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
-                addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_POWER_CONNECTED)
-                addAction(Intent.ACTION_POWER_DISCONNECTED)
-            }
-            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-            receiverRegistered = true
+            container.alive.beginStart()
+            val reader = AndroidStepReader(this)
+            steps = reader
             val engine = CollectorEngine(container.collectorStore, container.clock, ZoneId.systemDefault(),
                 PreviewAlarmGateway(), BuildConfig.DEBUG, container::publish)
             scope.launch {
                 var initialized = false
                 try {
                     container.settings.setMonitoringEnabled(true)
-                    engine.start(capabilities.steps, capabilities.motion, getSystemService(KeyguardManager::class.java).isDeviceSecure)
-                    initialized = true
-                    for (signal in signals) {
-                        when (signal.action) {
-                            ACTION_FLUSH -> engine.flush()
-                            else -> engine.signal(signal.type, signal.value, signal.boot, signal.at)
+                    container.recovery.recover(RecoveryTrigger.SERVICE_START)
+                    container.monitoringMutex.withLock {
+                        val lockSecure = getSystemService(KeyguardManager::class.java).isDeviceSecure
+                        val available = reader.capabilities()
+                        engine.start(available.steps, available.motion, lockSecure)
+                        initialized = true
+                        container.collectorHeartbeat = engine::heartbeat
+                        container.alive.started(container.clock.nowMillis())
+                        if (!destroyed) {
+                            val actual = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) },
+                                onMotion = { enqueue(SignalType.MOTION) })
+                            engine.updateCapabilities(actual.steps, actual.motion, lockSecure)
+                            val filter = IntentFilter().apply {
+                                addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
+                                addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_POWER_CONNECTED)
+                                addAction(Intent.ACTION_POWER_DISCONNECTED)
+                            }
+                            ContextCompat.registerReceiver(this@CollectorService, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+                            receiverRegistered = true
                         }
                     }
-                    engine.stop()
-                    if (explicitlyStopped) container.settings.setMonitoringEnabled(false)
+                    RecoveryWorkScheduler.ensure(this@CollectorService)
+                    for (signal in signals) {
+                        container.monitoringMutex.withLock {
+                            when (signal.action) {
+                                ACTION_FLUSH -> engine.flush()
+                                else -> engine.signal(signal.type, signal.value, signal.boot, signal.at)
+                            }
+                        }
+                    }
+                    container.monitoringMutex.withLock {
+                        engine.stop()
+                        if (explicitlyStopped) {
+                            container.settings.setMonitoringEnabled(false)
+                            RecoveryWorkScheduler.cancel(this@CollectorService)
+                        }
+                        container.alive.stopped()
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
                     // No exception messages or raw sensor values are logged.
-                    if (initialized) try { engine.flush() } catch (_: Exception) { /* Failure stays visible in debug state. */ }
+                    if (initialized) try { container.monitoringMutex.withLock { engine.flush() } }
+                        catch (_: Exception) { /* Failure stays visible in debug state. */ }
                     container.publish(container.collectorState.value.copy(running = false, failed = true))
                     stopSelf()
-                } finally { scope.cancel() }
+                } finally { container.collectorHeartbeat = null; container.alive.stopped(); scope.cancel() }
             }
         }
         if (BuildConfig.DEBUG) when (intent?.action) {
@@ -96,6 +120,8 @@ class CollectorService : Service() {
     }
 
     override fun onDestroy() {
+        destroyed = true
+        if (started) container.alive.beginStop() else { container.alive.stopped(); scope.cancel() }
         if (receiverRegistered) unregisterReceiver(receiver)
         if (::steps.isInitialized) steps.stop()
         // Drain already received signals and flush without blocking the main thread.

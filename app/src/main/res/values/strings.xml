@@ -124,4 +124,8 @@
     <string name="detection_wake">기상</string>
     <string name="detection_sleep_hint">이 시간에는 감지하지 않아요</string>
     <string name="detection_wait">본인 확인 대기 시간</string>
+    <string name="recovery_channel">감지 복구 안내</string>
+    <string name="recovery_stopped">안부 감지가 멈췄어요</string>
+    <string name="recovery_gap">안부 감지가 잠시 멈췄었어요</string>
+    <string name="recovery_resume">눌러서 다시 켜 주세요</string>
 </resources>

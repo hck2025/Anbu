@@ -18,4 +18,12 @@
     <string name="collector_simulate">활동 시나리오 (DryRun)</string>
     <string name="collector_flush">버퍼 저장</string>
     <string name="collector_refresh">DB 기록 확인</string>
+    <string name="recovery_heartbeat">마지막 하트비트: %1$s</string>
+    <string name="recovery_worker_run">마지막 안전망 실행: %1$s</string>
+    <string name="recovery_alive_since">연속 서비스 시작: %1$s</string>
+    <string name="recovery_gap_count">관측 공백: %1$d개 · 최근 사유 코드: %2$d</string>
+    <string name="recovery_check_now">안전망 지금 실행</string>
+    <string name="recovery_simulate_gap">공백 시나리오 (DryRun, 시험 전용)</string>
+    <string name="recovery_export">복구 진단 기록 내보내기</string>
+    <string name="recovery_export_filename">anbu-g1-report.json</string>
 </resources>
