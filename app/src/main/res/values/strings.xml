@@ -47,8 +47,8 @@
     <string name="welcome_subtitle">온보딩 설정을 도와드려요</string>
     <string name="welcome_description">안부를 확인하려면 몇 가지 허용이 필요해요</string>
     <string name="welcome_items_count">설정할 %1$d가지</string>
-    <string name="welcome_steps_label">걸음 수</string>
-    <string name="welcome_steps_description">활동이 있었는지 확인해요</string>
+    <string name="welcome_steps_label">걸음 수 (선택)</string>
+    <string name="welcome_steps_description">허용하면 감지 정확도가 올라가요</string>
     <string name="welcome_notification_label">알림</string>
     <string name="welcome_notification_description">안부를 먼저 물어봐요</string>
     <string name="welcome_sms_label">문자</string>
@@ -56,10 +56,10 @@
     <string name="welcome_start">시작하기</string>
     <string name="welcome_footer">각 단계에서 이유를 설명해 드려요</string>
     <string name="onboarding_progress">%1$d / %2$d</string>
-    <string name="onboarding_steps_title">걸음 수 접근 허용</string>
+    <string name="onboarding_steps_title">걸음 정보는 선택이에요</string>
     <string name="onboarding_notification_title">알림 허용</string>
     <string name="onboarding_sms_title">문자 발송 허용</string>
-    <string name="onboarding_steps_information">활동이 있었는지 확인하려면 걸음 수 정보가 필요해요.</string>
+    <string name="onboarding_steps_information">허용하지 않아도 사용할 수 있어요. 허용하면 감지 정확도가 올라가요.</string>
     <string name="onboarding_steps_privacy">걸음 수는 이 휴대폰 안에만 저장되고, 보호자에게 전송되지 않아요.</string>
     <string name="onboarding_notification_information">움직임이 오래 없을 때 \'괜찮으신가요?\' 알림으로 먼저 물어봐요.</string>
     <string name="onboarding_notification_action">알림에서 \'괜찮아요\' 버튼만 누르면 바로 응답할 수 있어요.</string>
@@ -70,7 +70,7 @@
     <string name="onboarding_allow">허용하기</string>
     <string name="onboarding_allow_and_start">허용하고 시작하기</string>
     <string name="onboarding_later">나중에 하기</string>
-    <string name="onboarding_steps_later_notice">나중에 하면 안부 감지가 작동하지 않아요</string>
+    <string name="onboarding_steps_later_notice">건너뛰어도 이동 감지는 계속 사용할 수 있어요.</string>
     <string name="onboarding_notification_later_notice">나중에 하면 안부 확인 알림을 받을 수 없어요</string>
     <string name="onboarding_sms_later_notice">나중에 하면 보호자에게 문자를 보낼 수 없어요</string>
     <string name="onboarding_notification_example">알림 예시</string>
@@ -79,9 +79,9 @@
     <string name="settings_detection_method">감지 방식</string>
     <string name="settings_detection_summary">%1$d시간 · 수면 %2$s~%3$s · 대기 %4$d분</string>
     <string name="settings_accuracy">감지 정확도</string>
-    <string name="settings_signal_high">높음 · 걸음 수와 휴대폰 사용을 함께 확인해요</string>
-    <string name="settings_signal_medium">보통 · 휴대폰 사용을 확인해요</string>
-    <string name="settings_signal_low">낮음 · 휴대폰을 자주 사용할 때 더 정확해요</string>
+    <string name="settings_signal_high">높음 · 이동 창 또는 선택 걸음으로 확인해요</string>
+    <string name="settings_signal_medium">보통 · 움직임과 휴대폰 사용을 확인해요</string>
+    <string name="settings_signal_low">낮음 · 휴대폰 사용으로 확인해요</string>
     <string name="settings_permissions">권한 상태</string>
     <string name="settings_allowed">허용됨</string>
     <string name="settings_denied">허용 안 됨</string>
@@ -136,4 +136,5 @@
     <string name="guardian_list_error">1번 이름과 번호를 입력해 주세요. 번호는 10~11자리이며 중복 등록할 수 없어요.</string>
     <string name="guardian_test_preparing_multi">등록한 보호자 시험 발송은 준비 중이에요. 실제 문자를 보내지 않아요.</string>
     <string name="guardian_debug_recipients">DryRun 등록한 보호자(번호 마스킹): %1$s</string>
+    <string name="movement_debug">이동 창 %1$d · 단발 움직임 %2$d · 걸음 증가 %3$d · 초안 %4$dHz / %5$d초 창 / %6$d초 간격 (미검증)</string>
 </resources>

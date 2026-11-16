@@ -10,13 +10,13 @@ fun decayFeedback(current: Int): Int = (current - Params.FEEDBACK_DECAY_PER_WEEK
 
 fun isActivity(type: SignalType, value: Int): Boolean = when (type) {
     SignalType.UNLOCK, SignalType.MOTION, SignalType.CHARGE_ON, SignalType.CHARGE_OFF -> true
-    SignalType.STEP_DELTA -> value > 0
+    SignalType.STEP_DELTA, SignalType.MOTION_WINDOW -> value > 0
     else -> false
 }
 
 fun isPassiveConfirm(type: SignalType, stepsSinceAlert: Int): Boolean =
     type in PASSIVE_CONFIRM_TYPES ||
-        (type == SignalType.STEP_DELTA && stepsSinceAlert >= Params.PASSIVE_STEP_THRESHOLD)
+        (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW) && stepsSinceAlert >= Params.PASSIVE_STEP_THRESHOLD)
 
 fun dayKey(ts: Long, zone: ZoneId): Int =
     Instant.ofEpochMilli(ts).atZone(zone).toLocalDate().toEpochDay().toInt()

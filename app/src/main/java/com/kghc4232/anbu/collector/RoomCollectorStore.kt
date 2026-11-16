@@ -21,6 +21,13 @@ class RoomCollectorStore(private val db: AppDatabase, private val settings: Sett
     override suspend fun insertGap(gap: GapLog) { dao.insertGap(gap) }
     override suspend fun hasMonitoringGap(start: Long, end: Long) = dao.overlapsMonitoringGap(start, end) > 0
     override suspend fun openAlertTime() = dao.openAlert()?.triggeredAt
+    override suspend fun confirmPassive(expectedAlertAt: Long, at: Long) {
+        db.withTransaction {
+            val alert = dao.openAlert()
+            if (alert != null && alert.triggeredAt == expectedAlertAt)
+                dao.updateAlert(alert.copy(resolvedAt = at, resolution = 1))
+        }
+    }
     override suspend fun addSlot(slot: SlotSummary) {
         db.withTransaction {
             dao.insertSlotIfAbsent(slot.copy(eventCount = 0, stepSum = 0))

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.logic.MovementClassifierTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-16T10:23:56.764Z" hostname="local" time="0.008">
+  <properties/>
+  <testcase name="missingOrMalformedWindowIsNotEvidence" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.001"/>
+  <testcase name="singleImpactIsRejected" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.001"/>
+  <testcase name="movementUnitsKeepExistingBoundaryAndWeakSignalsNeverConfirm" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.0"/>
+  <testcase name="optionalStepsDoNotGateFullMovementSensing" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.001"/>
+  <testcase name="VibrationIsNotWalking" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.0"/>
+  <testcase name="stationaryNoiseIsRejected" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.001"/>
+  <testcase name="walkingPeriodIsAccepted" classname="com.kghc4232.anbu.logic.MovementClassifierTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

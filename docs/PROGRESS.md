@@ -1,12 +1,11 @@
 # PROGRESS.md — 안부지킴이
 
-## 최신 DIGEST (2026-11-16)
-- 완료: main 9581b4a, #20/#21 MERGED, 기준선 testDebugUnitTest·assembleDebug PASSED(JVM 67개). D-22/D-23 설계·지침 정정.
-- 진행 중/막힘: 문서 PR #22 OPEN. CR-02 구현·검증 완료(JVM71·API37 IT8), CR-01/WP-10 미착수.
-- 결정 필요: 새 권한·버전 결정 없음. D-18은 사용자 승인에 따라 개발 잠정값 허용, 출시 전 확정 필요.
-- 사람이 할 일: 문서 → CR-02 → CR-01 → WP-10 순서 병합. 문서 병합 후 WP-10 rebase 요청. CR-01 실기기 확인(G-1b) 후 G-2.
-- 다음 작업: CR-02 → CR-01 → WP-10. 구현 상한 3개, WP-11 미착수.
-
+## 최신 DIGEST (2026-11-16 19:34 KST)
+- 완료: 문서 PR #22, CR-02 PR #23(JVM71·lint·앱/계측 APK·API37 IT8 PASSED). CR-01 JVM79·lint·두 APK PASSED.
+- 진행 중/막힘: CR-01 최종 기기 검증 blocked(Draft 작성 중). APK 설치·재부팅 무응답으로 재시도 한도에서 중단. WP-10 미착수.
+- 결정 필요: [질문] 기기 검증 재개 경로 [선택지 A: 기존 AVD 설치 정상화 후 재개 / B: 다른 연결 기기로 재검증] [권장: A, 승인 범위·버전 변경 없이 확인]. D-18 출시 전 확정 필요.
+- 사람이 할 일: 문서 → CR-02 → CR-01 → WP-10 순서 병합(뒤 두 항목 검증/구현 대기). 문서 병합 후 향후 WP-10 rebase 요청. CR-01 실기기 G-1b 후 G-2.
+- 다음 작업: AVD 정상 설치 확인 → CR-01 최종 계측·UI 검증 → WP-10. WP-11 미착수.
 ## 현재 상태·PR
 | 항목 | 상태 | 근거 |
 |---|---|---|
@@ -15,7 +14,7 @@
 | CI | 완료 | #21 MERGED |
 | 문서·지침 | #22 OPEN | codex/docs-cr-design, main 기준 |
 | CR-02 | 구현·검증 완료, PR 작성 중 | codex/cr2-multi-guardian, 선행 #22 |
-| CR-01 | 미착수 | codex/cr1-motion-sensing 예정 |
+| CR-01 | blocked, Draft 작성 중 | codex/cr1-motion-sensing, 선행 #22/#23 |
 | WP-10 | 미착수 | codex/10-deadline-ladder, 문서 PR 위 예정 |
 | G-1 | 조건부 통과(사용자 판정) | 기본 센서 인식 양호, 24시간·재부팅 상세 미입력 |
 | G-1b | MANUAL_REQUIRED | CR-01 병합 후 새 센싱 경로 실기기 확인 |
@@ -67,3 +66,42 @@
 - connectedDebugAndroidTest PASSED(API37 IT8). API35는 온라인 연결 불가 MANUAL_REQUIRED.
 - 실제 온보딩 보호자 추가·글꼴1.5·스크롤 확인, 구성 변경 슬롯 손실을 saveable로 1회 수정 후 2번 슬롯 보존 확인.
 - 권한 집합 main과 동일8개, INTERNET/SEND_SMS 없음, logic Android import 없음. XML/화면 verification/cr02.
+
+## CR-01 검증·중단 기록
+- testDebugUnitTest PASSED:79개/실패0/오류0. lintDebug/assembleDebug/assembleDebugAndroidTest PASSED.
+- connectedDebugAndroidTest FAILED: 최종 APK 설치 실패·테스트0, Gradle 성공 문구와 구분. API35 연결 없음 MANUAL_REQUIRED.
+- 스트리밍→파일 복사 설치→AVD 재부팅까지 응답 실패, §5에 따라 중단. [원문·재시도](verification/cr01/RETRY.md).
+- 초기 초안 IT8 통과를 최종 APK 결과로 쓰지 않음. 최종 UI·합성 주입·실제 센서 해제는 MANUAL_REQUIRED.
+- [79개 XML·권한·설명](verification/cr01/README.md), [G-1b 절차](verification/CR01_DEVICE_CHECK.md). 권한8개 동일, logic Android import 없음.
+- WP-10 브랜치/구현 PR 미생성. 준비용 ignored 파일은 앱 소스·커밋에 포함하지 않음. G2 절차서는 WP-10 재개 시 작성.
+## CR-01 막힘 원문 (§5)
+JVM AccessDenied는 테스트 수정 없이 분리 재실행 통과. 현재 막힘은 설치 경로다.
+최종 계측 원문은 아래8줄 전부이며, 실행 테스트가0이므로 PASSED로 보고하지 않는다.
+```
+AndroidTestRunner failed on emulator-5554
+java.lang.RuntimeException: Failed to install APK app-debug.apk: Performing Streamed Install
+adb.exe: failed to install app-debug.apk:
+at AdbApkInstaller.installApk(AdbApkInstaller.kt:162)
+at AndroidTestRunner.run(AndroidTestRunner.kt:74)
+at AndroidDeviceDescriptor$execute$runnerThread$1.run(AndroidDeviceDescriptor.kt:329)
+at java.base/java.lang.Thread.run(Thread.java:1474)
+BUILD SUCCESSFUL in 35s
+```
+1. 스트리밍 설치 실패: 앱 테스트는 시작되지 않음.
+2. --no-streaming 파일 복사 성공 후 설치 응답 없음: 중단, 테스트 실행 안 됨.
+3. adb reboot도 응답 없음: 클라이언트 중단, 실제 재부팅 성공으로 기록하지 않음.
+- AVD/사용자 데이터 초기화, 인증 키 조작, 시스템 이미지 다운로드/삭제는 하지 않았다.
+- 재개 시 먼저 같은 APK가 정상 설치되는지 사람이 확인하고 기기/API/실행 SHA를 기록한다.
+- 기기가 정상화되기 전 반복 빌드·설치로 통과를 추정하지 않는다. CR-01 Draft를 유지한다.
+
+## CR-01 구현 확인 위치
+- logic/MovementClassifier.kt: 순수 분산·주기성 분류, 초안은 MovementPolicy에 집중.
+- collector/AndroidMovementReader.kt: 비기상 절대 알람·짧은 창·취소/해제, 실제 Doze 전달은 미확인.
+- collector/AndroidStepReader.kt: 선택 허용 counter, one-shot trigger active 가드·재등록 유지.
+- collector/CollectorEngine.kt: 이동 단위·이중 가산 방지·알림 이후 강한 증거만20단위.
+- collector/RoomCollectorStore.kt: 같은 알림인지 확인 후 자동 확인 저장. 단계 UI 응답은 WP-11 범위 유지.
+- recovery/AndroidRecoveryPorts.kt: counter 권한/존재 없으면 null, 과거 가속도계 증거를 만들지 않음.
+- ui/screens/SettingsScreens.kt·Onboarding: 걸음 선택 안내와 건너뛰기, 정확도 설명 변경.
+- debug/CollectorDebugActivity.kt: 소스별 카운트·미검증 설정·합성 걷기 창 버튼(최종 기기 실행 미완료).
+- test: MovementClassifierTest7 + CollectorEngineTest 추가1, 총 JVM79 통과.
+- DB/권한/버전/의존성은 변경하지 않음. stepSum/stepEvidence 주석만 의미 정정.

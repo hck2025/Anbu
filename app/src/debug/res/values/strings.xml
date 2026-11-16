@@ -26,4 +26,4 @@
     <string name="recovery_simulate_gap">공백 시나리오 (DryRun, 시험 전용)</string>
     <string name="recovery_export">복구 진단 기록 내보내기</string>
     <string name="recovery_export_filename">anbu-g1-report.json</string>
-</resources>
+<string name="movement_debug_inject">합성 걷기 창 (DryRun)</string></resources>

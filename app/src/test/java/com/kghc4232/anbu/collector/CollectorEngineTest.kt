@@ -10,6 +10,22 @@ import java.time.Instant
 import java.time.ZoneId
 
 class CollectorEngineTest {
+    @Test fun strongMovementConfirmsWithoutStepsAndDoesNotDoubleCountCounter() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
+        engine.start(true, true, false, true)
+        store.alertAt = clock.now - 20_000
+        engine.signal(SignalType.MOTION)
+        assertNull(store.confirmedAt)
+        engine.signal(SignalType.STEP_DELTA, 100)
+        engine.signal(SignalType.STEP_DELTA, 103)
+        engine.signal(SignalType.MOTION_WINDOW)
+        assertNull(store.confirmedAt)
+        clock.now += 60_000
+        engine.signal(SignalType.MOTION_WINDOW)
+        assertEquals(clock.now, store.confirmedAt)
+        engine.flush()
+        assertEquals(20, store.slots.sumOf { it.stepSum })
+    }
     @Test fun workerHeartbeatFlushesBufferAndAdoptsClockRecoveryBeforeSaving() = runTest {
         val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
         engine.start(false, false, false)
@@ -32,6 +48,7 @@ class CollectorEngineTest {
         val gaps = mutableListOf<GapLog>()
         val slots = mutableListOf<SlotSummary>()
         var alertAt: Long? = null
+        var confirmedAt: Long? = null
         var monitoringGap = false
         override suspend fun settings() = snapshot
         override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
@@ -42,6 +59,7 @@ class CollectorEngineTest {
         override suspend fun insertGap(gap: GapLog) { gaps += gap }
         override suspend fun hasMonitoringGap(start: Long, end: Long) = monitoringGap
         override suspend fun openAlertTime() = alertAt
+        override suspend fun confirmPassive(expectedAlertAt: Long, at: Long) { confirmedAt = at; alertAt = null }
         override suspend fun addSlot(slot: SlotSummary) { slots += slot }
         override suspend fun rawEventCount() = events.size
     }

@@ -7,7 +7,7 @@ interface Clock {
 enum class SignalLevel { FULL, BASIC, MINIMAL }
 enum class DayType { WEEKDAY, WEEKEND }
 enum class SignalType {
-    SCREEN_ON, SCREEN_OFF, USER_PRESENT, UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF, STEP_DELTA
+    MOTION_WINDOW, SCREEN_ON, SCREEN_OFF, USER_PRESENT, UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF, STEP_DELTA
 }
 
 enum class NotificationBlockedPolicy { SEND_SMS_AFTER_WAIT, SKIP_AND_WARN }

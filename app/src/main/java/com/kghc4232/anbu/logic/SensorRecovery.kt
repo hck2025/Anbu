@@ -2,8 +2,8 @@ package com.kghc4232.anbu.logic
 
 import kotlin.math.abs
 
-fun detectSignalLevel(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean): SignalLevel = when {
-    hasStep -> SignalLevel.FULL
+fun detectSignalLevel(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean, hasAccelerometer: Boolean = false): SignalLevel = when {
+    hasAccelerometer || hasStep -> SignalLevel.FULL
     hasMotion || lockSecure -> SignalLevel.BASIC
     else -> SignalLevel.MINIMAL
 }

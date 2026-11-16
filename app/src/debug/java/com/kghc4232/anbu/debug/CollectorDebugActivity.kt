@@ -82,6 +82,10 @@ class CollectorDebugActivity : ComponentActivity() {
                         Text(stringResource(R.string.guardian_debug_recipients,
                             com.kghc4232.anbu.notify.DryRunSmsGateway().recipients(guardianSettings.guardians).joinToString()),
                             style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.movement_debug, state.motionWindows, state.significantMotions, state.stepIncreases,
+                            com.kghc4232.anbu.logic.MovementPolicy.SAMPLE_HZ,
+                            com.kghc4232.anbu.logic.MovementPolicy.WINDOW_MS / 1000,
+                            com.kghc4232.anbu.logic.MovementPolicy.INTERVAL_MS / 1000), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.collector_debug_title), style = MaterialTheme.typography.headlineMedium)
                         Text(stringResource(R.string.collector_debug_safety), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(if (state.running) R.string.collector_running else R.string.collector_stopped),
@@ -104,12 +108,13 @@ class CollectorDebugActivity : ComponentActivity() {
                         DebugAction(R.string.collector_start, !state.running) {
                             requestFailed = false
                             val requested = buildList {
-                                if (Build.VERSION.SDK_INT >= 29) add(Manifest.permission.ACTIVITY_RECOGNITION)
+                                // D-22: do not request optional step permission on service start.
                                 if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
                             }
                             if (requested.isEmpty()) command() else permissions.launch(requested.toTypedArray())
                         }
                         DebugAction(R.string.collector_stop, state.running) { command(CollectorService.ACTION_STOP) }
+                        DebugAction(R.string.movement_debug_inject, state.running) { command(CollectorService.ACTION_TEST_WINDOW) }
                         DebugAction(R.string.collector_simulate, state.running) { command(CollectorService.ACTION_TEST_ACTIVITY) }
                         DebugAction(R.string.collector_flush, state.running) { command(CollectorService.ACTION_FLUSH) }
                         DebugAction(R.string.collector_refresh, true) {

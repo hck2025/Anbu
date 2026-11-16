@@ -17,6 +17,12 @@ import kotlinx.coroutines.flow.first
 import androidx.compose.ui.platform.LocalContext
 import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.data.settings.*
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,7 +71,11 @@ fun AnbuNavHost(
         if (!navController.popBackStack()) navController.navigate(AnbuRoutes.Home) { launchSingleTop = true }
     }
     // WP-05 demo state only; persistent settings and permissions are connected in WP-11 (#9).
-    val repository = (LocalContext.current.applicationContext as AnbuApplication).container.settings
+    val context = LocalContext.current
+    val repository = (context.applicationContext as AnbuApplication).container.settings
+    var stepAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 29 ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) }
+    val requestOptionalSteps = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { stepAllowed = it }
     val persisted by repository.settings.collectAsState(initial = SettingsSnapshot())
     val guardianSaver = listSaver<List<Guardian>, String>(
         save = { it.flatMap { g -> listOf(g.name, g.phone) } },
@@ -127,15 +137,19 @@ fun AnbuNavHost(
                 }
                 // TODO(WP-11, #12): onAllow에서 권한 요청, 기기별 단계 건너뛰기와 완료 상태 저장을 구현한다.
                 // 현재 onAllow/onLater는 모두 다음 화면 이동만 수행한다.
+                val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { advance() }
                 OnboardingStepScreen(step, step.ordinal + 1, steps.size,
-                    onAllow = ::advance, onLater = ::advance, onBack = ::close)
+                    onAllow = { if (step == OnboardingStep.STEPS && Build.VERSION.SDK_INT >= 29)
+                        permission.launch(Manifest.permission.ACTIVITY_RECOGNITION) else advance() }, onLater = ::advance, onBack = ::close)
             }
         }
         composable(AnbuRoutes.Settings) {
             SettingsMainScreen(SettingsUiState(guardianSummary = persisted.guardians.joinToString { it.name }, thresholdMinutes = threshold,
-                sleepStartMinutes = sleepStart, sleepEndMinutes = sleepEnd, waitMinutes = wait), ::close,
+                sleepStartMinutes = sleepStart, sleepEndMinutes = sleepEnd, waitMinutes = wait,
+                stepsAllowed = stepAllowed, signalLevel = SettingsSignalLevel.valueOf(persisted.signalLevel.name)), ::close,
                 { navController.navigate(AnbuRoutes.Guardian) }, { navController.navigate(AnbuRoutes.Detection) },
-                ::unavailable, ::unavailable, ::unavailable, ::unavailable)
+                ::unavailable, ::unavailable, ::unavailable, ::unavailable,
+                onStepPermission = { if (Build.VERSION.SDK_INT >= 29) requestOptionalSteps.launch(Manifest.permission.ACTIVITY_RECOGNITION) })
         }
         listOf(AnbuRoutes.Guardian, AnbuRoutes.GuardianOnboarding).forEach { route ->
             composable(route) {
