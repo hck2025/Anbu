@@ -14,6 +14,7 @@
 
 | 버전 | 변경 |
 |---|---|
+| CR-01/02 (2026-11-16) | 사용자 승인 D-22 이동 증거·선택 걸음, D-23 보호자 3명. G-1 조건부 통과, G-1b 후 G-2. |
 | v1 | 최초 설계: 고정 임계값 + 개인 적응형 임계값, 단계적 알림 |
 | v2 | 저사양·구형 폰 대응: 모니터링 공백(`monitoring_gap`), 신호 등급(FULL/BASIC/MINIMAL), 마감 시각 알람, 알림 단계의 절대 시각 + 따라잡기, 대기 시간 3/5/10분 |
 | **v2.1** | Codex Cloud 개발용 최신화 (아래 7가지) |
@@ -71,7 +72,7 @@ object Params {
     const val FEEDBACK_STEP_MIN = 15
     const val FEEDBACK_MAX_MIN = 90
     const val FEEDBACK_DECAY_PER_WEEK_MIN = 15
-    const val PASSIVE_STEP_THRESHOLD = 20    // 알림 후 이만큼 걸으면 자동 확인
+    const val PASSIVE_STEP_THRESHOLD = 20    // 이름 유지: 강한 이동 단위 20, D-22
     const val IGNORE_AFTER_ALERT_SEC = 10    // 알림 직후 화면 켜짐 무시
 
     // --- 모니터링 공백 ---
@@ -93,6 +94,11 @@ object Params {
     const val TEST_SMS_DAILY_LIMIT = 3
 
     // --- 저장 부담과 센서 ---
+    const val GUARDIAN_MAX = 3
+    // D-22: 아래는 미검증 가정(D-07 유형), MovementPolicy 한 곳에서 교체
+    // 25Hz, 8초 창 / 시작 간격 60초, 분산 0.15~12 (m/s²)²,
+    // 0.8~2.5Hz 자기상관 >=0.65, 최다 단일 표본 에너지 비율 <=0.15
+    // 걷기 유사 창 1개=이동 10단위, 걸음 1개=1단위. 20/30 기준은 유지.
     const val STEP_FLUSH_INTERVAL_MIN = 5
     const val INSECURE_LOCK_MIN_SCREEN_ON_SEC = 60 // 잠금 화면이 없는 폰에서 화면 켜짐을 사용으로 인정하는 최소 시간
     const val STEP_REBOOT_TOLERANCE_MS = 120_000   // [v2.1 신규] 부팅 시각 추정값 허용 오차
@@ -111,7 +117,8 @@ val NOTIFICATION_BLOCKED_POLICY = NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT 
 | baseThresholdMin | 사용자가 고른 기본 기준(3/6/9/12시간 → 분). 학습 전 고정 기준 | 360 |
 | sleepStartMin / sleepEndMin | 수면 시작·종료 (자정 기준 분) | 1380 / 420 |
 | waitMinutes | 본인 확인 대기 시간 (3/5/10) | 3 |
-| guardianName / guardianPhone | 보호자 (전화번호는 숫자만 정규화해 저장) | 빈 값 |
+| guardianName / guardianPhone | 1번 보호자, 기존 값 보존 | 빈 값 |
+| guardianName2 / guardianPhone2 / guardianName3 / guardianPhone3 | 선택 2·3번, 최대 3명, 정규화 중복 금지·삭제 후 당김 | 빈 값 |
 | pausedUntilTs | 일시정지 종료 시각 (0이면 해제) | 0 |
 | monitoringEnabled | 감지 ON/OFF | false |
 | lastActivityTs | 마지막 활동 시각 | 0 |
@@ -202,6 +209,15 @@ data class PersonalThreshold(
 )
 ```
 
+### 3-1a. D-23 수신자별 결과 제안 (첫 기록 WP에서 도입)
+
+`alert_recipient`: (alertId Long, ordinal Int) 복합 PK, name/phone 스냅샷,
+result Int(0 성공,1 실패,2 권한없음,3 요청,4 DryRun), attempts Int, sentAt/ retryAt Long?.
+alert_log FK CASCADE, alertId 인덱스. 번호는 로컬 DB만, 로그·다른 수신자 문구에 포함 금지.
+문자 단계 진입 시 보호자 목록 스냅샷을 한 번 저장하고 수신자별 결과·시도 횟수 기록.
+WP-10에서 첫 기록 시 D-15 범위 DB v2 도입 승인(스키마 JSON·IT 갱신). CR-02는 DataStore만.
+alert_log.smsResult/smsAttempts는 호환 집계, 진실값은 recipient 행. lateAck는 알림 단위.
+
 ### 3-2. DAO 핵심 쿼리
 
 ```kotlin
@@ -263,18 +279,18 @@ interface ActivityDao {
 앱 최초 실행과 앱 업데이트 후, 이 기기가 쓸 수 있는 신호를 판별해 저장합니다.
 
 ```
-detectSignalLevel(hasStep, hasMotion, lockSecure):      // 순수 함수, 단위 테스트
-    if hasStep:                       return FULL
+detectSignalLevel(hasStep, hasMotion, lockSecure, hasAccelerometer=false):      // 순수 함수, 단위 테스트
+    if hasAccelerometer or hasStep:   return FULL // hasStep은 허용된 보조 센서
     else if hasMotion or lockSecure:  return BASIC
     else:                             return MINIMAL
 ```
 
 - 센서 조회(안드로이드): `hasStep = TYPE_STEP_COUNTER 존재`, `hasMotion = TYPE_SIGNIFICANT_MOTION 존재`, `lockSecure = KeyguardManager.isDeviceSecure`.
-- **움직임 신호는 `TYPE_SIGNIFICANT_MOTION`(트리거 센서, 한 번 발생하면 해제되므로 재등록)만 씁니다.** 가속도계를 상시 폴링하지 않습니다(저사양·배터리). 해당 센서가 없으면 움직임 신호 없이 진행합니다.
+- **D-22: 상시 폴링 금지, 서비스 생존 중 가속도계 저듀티 샘플링 허용.** SIGNIFICANT_MOTION은 단발 후 재등록. 가속도계 분산+주기성 분류는 순수 함수, 고주파 권한·위치·GMS 추가 금지. [수단 비교표](CR_SENSOR_COMPARISON.md) 참조.
 
 | 등급 | 쓰는 신호 | 임계값 하한 | 사용자에게 보이는 것 |
 |---|---|---|---|
-| FULL | 걸음, 잠금 해제, 충전, 움직임 | 3시간 | 설정 화면 "감지 정확도: 높음" |
+| FULL | 저듀티 이동 창 또는 허용된 걸음 보조, 잠금/충전/단발 움직임 | 3시간 | 설정 화면 "감지 정확도: 높음" |
 | BASIC | 잠금 해제, 충전, 움직임(가능 시) | 4시간 | "보통" |
 | MINIMAL | 잠금 해제, 충전 | 6시간 | "낮음. 휴대폰을 자주 사용할 때 더 정확해요" |
 
@@ -288,11 +304,20 @@ shouldCountScreenOffAsUnlock(lockSecure, screenOnDurationMs):     // 순수 함�
 ```
 
 - 60초 기준은 **검증되지 않은 가정**(D-07)입니다. 베타에서 확인하세요.
-- 걸음 센서가 없는 폰은 정확도가 떨어진다는 점을 앱 설명과 보고서의 한계 항목에 적습니다.
+- 걸음 센서 없이도 정상 사용하되 서비스 사망 중 소급 증거가 없다는 한계을 앱 설명과 보고서의 한계 항목에 적습니다.
 
 ---
 
 ## 5. 의사코드
+
+### 5-0. D-22 이동 증거 처리 (기존 의사코드에 우선 적용)
+
+강한 증거는 걷기 유사 창의 이동 단위 또는 선택 허용 걸음이다. 단발 MOTION·충전은 활동만이며 자동 확인에는 불인정.
+자동 확인 임계값 20은 유지하고 이동 단위로 일반화한다. stepSum 컬럼 이름은 유지하되 의미는 강한 이동 단위 합계.
+동일 서비스에서 가속도계 창을 사용할 때 걸음은 live 합계에 중복 가산하지 않고 누적 baseline/진단에만 사용한다.
+stepEvidence는 공백 중 강한 이동 단위(-1=증거 없음). 사망 중 소급은 허용된 STEP_COUNTER만 가능.
+FULL이어도 걸음 미허용/센서 없음이면 readOnce 하지 않고 시간 기준 증거 없음 리셋(기존 recoveredAs=2).
+실시간 가속도계 창을 과거 공백의 증거로 사용하지 않는다. 30 복구 기준·하한 공식은 유지.
 
 ### 5-1. 이벤트 수신 [v2.1 정리]
 
@@ -513,7 +538,8 @@ escalateToSound(a, now):
 
 sendGuardianSms(a, now):
     if a.resolvedAt != null: return
-    result = SmsGateway.send(guardianPhone, message)         // 디버그 기본은 DryRun, 5-11
+    results = registeredGuardians.map { trySendIndividually(it, sameMessage) } // D-23: 수신자별 저장, 한 실패가 다음 발송을 막지 않음
+    result = aggregate(results)         // 디버그 기본은 DryRun, 5-11
     update a: stage=2, smsSentAt=now, smsResult=요청됨, smsAttempts=1, resolution=시간초과(SMS), resolvedAt=now
     // 전송 결과는 sentIntent 수신 시 onSmsResult로 갱신한다
     if result가 즉시 실패(권한 없음 등): onSmsResult(a.id, 실패/권한없음, now)
@@ -610,7 +636,14 @@ sleepOverlapMinutes(startTs, endTs, sleepStartMin, sleepEndMin, zone):
     return total
 ```
 
-### 5-10. gap 기록
+### 5-10. D-23 문자 단계 및 gap 기록
+
+보호자는 최대 3명, 1번 필수/2·3번 선택. 이름+정규화 10~11자리 번호, 중복 거부, 삭제 시 당김.
+기존 guardianName/Phone은 1번으로 유지한다. 동일 문구를 개별 전송, 다른 번호를 문구에 넣지 않는다.
+수신자별 예외 격리·결과/시도 저장, 실패 수신자만 최대 SMS_MAX_ATTEMPTS(수신자별) 재시도.
+lateAck 후 재시도 중단, 로컬 실패 안내는 일부/전원 실패 구분. 전송 완료된 수신자 재전송 금지.
+WP-10은 DryRun만. 실제 구현은 D-06 해소 뒤 WP-12, debug/CI는 항상 DryRun.
+
 
 ```
 closeGap(now):
@@ -799,6 +832,8 @@ closeGap(now):
 | D-18 | 알림 채널(소리/중요도) 설정 | **미결** | 채널 설정은 생성 후 앱이 바꿀 수 없으므로 출시 전 확정. 개발 중에는 앱 삭제 후 재설치로 초기화 |
 | D-19 | Room DAO 쓰기 메서드 반환형 | 승인 | [PR #15](https://github.com/hck2025/Anbu/pull/15)의 사람 승인 및 구현을 근거로 삽입·Upsert는 Long, 수정·삭제는 Int 반환. Repository는 새 반환값을 무시해 Unit API 유지. SQL·Entity·DB version 1 변경 없음 |
 | D-20 | Room KSP Kotlin 생성 옵션 | 잠정 | `room.generateKotlin=true`로 Java DAO의 Continuation 서명 충돌 해소(PR #15, Room 2.6.1). 로컬 JVM·빌드·계측 검증 통과. Room 버전 상향 시 옵션 필요성과 생성 코드 호환성을 재검토 |
+| D-22 | 실시간 이동 증거·선택 걸음 | 승인 | 2026-11-16 사용자 선택 A. 저듀티 가속도계+단발 motion, 걸음 선택·이동 단위 환산. 수치 초안은 미검증, G-1b 실기기 검증 |
+| D-23 | 보호자 최대 3명 | 승인 | 2026-11-16 사용자 승인. 기존 1번 키 유지·수신자별 결과/재시도, 첫 기록 WP의 테이블 도입 승인 |
 | D-21 | 라이브러리 유입 매니페스트 권한 확인 | 승인 | 라이브러리 유입 권한은 병합 매니페스트 기준으로 확인하고 `INTERNET`은 없어야 한다. 새 권한 승인 범위는 AGENTS.md §5 및 해당 WP를 따른다 |
 
 ---
@@ -811,3 +846,13 @@ closeGap(now):
 - 응급 구조 서비스와 의료 기기를 대체하지 않는 **보조 수단**입니다.
 - 실제 응급 상황 데이터가 없어 탐지 성능은 연출 시나리오와 베타 사용 기준으로만 검증합니다.
 - SMS 발송은 통신 상태, SIM, 권한, 요금제의 영향을 받습니다. 실패는 사용자에게 알리고 재시도하지만 성공을 보장하지 않습니다.
+
+### 7-CR. CR 영향 테스트
+
+- UT-05: FULL은 저듀티 가속도계 또는 허용된 걸음, BASIC은 단발 움직임/보안 잠금, 나머지 MINIMAL.
+- UT-08: 단위 환산 후 20 경계, 단발·충전·진동 불인정, 이중 가산 방지. FakeClock.
+- UT-12: 공백 소급은 선택 걸음만, 권한 없음 시간 기준 리셋, 재부팅 delta.
+- UT-CR01: 걷기 주기/정지 노이즈/단발 충격/고주파 진동 분류, 순수 함수·Clock, 리스너 해제.
+- UT-CR02: 최대3/필수1/중복/정규화/삭제당김/기존 값 호환. IT: 수신자 결과·재시도·스키마 v2.
+- G-1 조건부 통과(사용자 판정): 기본 센서 인식 양호. 24시간·재부팅 상세 기록 미입력.
+- CR-01 병합 후 G-1b 실기기 확인 → G-2 시작. WP-10 구현은 G-1b 전에 허용.
