@@ -1,14 +1,14 @@
 # PROGRESS.md — 안부지킴이
 
-현재 작업의 진입점이다. 과거 상세 기록은 [이력](archive/PROGRESS_HISTORY.md)에 원문 전체를 보존했다.
+현재 진입점. 지난 결정 근거·WP별 검증·이전 DIGEST는 [이력](archive/PROGRESS_HISTORY.md)에 보존한다.
 
-## 최신 DIGEST (2026-10-16 19:52 KST)
+## 최신 DIGEST (2026-10-16 20:24 KST)
 
-- 완료: WP-09 구현·G-1 절차서·진행 문서 정리([PR #20](https://github.com/hck2025/Anbu/pull/20)). JVM 67개, lint·앱/계측 APK, API 37·35 계측 각 8개 PASSED.
-- 진행 중/막힘: WP-09 검토 대기. G-1 실기기 24시간 시험은 MANUAL_REQUIRED. 자동 병합·WP-10 착수 없음.
-- 결정 필요: [질문] G-1 수치 합격선이 문서에 없음 [선택지 A: 기존 동작 기준·실측으로 사람 판정 / B: 별도 수치 기준 승인] [권장: A, 임의 수치를 추가하지 않음]. 기존 D-06/D-16/D-18 미결 유지.
-- 사람이 할 일: WP-09 PR 검토·병합, G-1 절차에 따라 API 37 포함 실기기·제조사 절전 시험 후 결과·판정을 기록.
-- 다음 작업: G-1 결과를 PROGRESS.md에 기록하고 통과 확인 후 WP-10. 이번 세션은 WP-09에서 종료.
+- 완료: #20 MERGED 확인·main 기준선 JVM 67개/앱 APK PASSED. CI [PR #21](https://github.com/hck2025/Anbu/pull/21), 로컬 YAML·testDebugUnitTest·lintDebug·assembleDebug 및 최초 Actions 실행 PASSED. WP-10 사전 점검 완료.
+- 진행 중/막힘: G-1 MANUAL_REQUIRED, WP-10 코드 미착수. 후속 문서 커밋 CI는 PR 검사에서 확인. 자동 병합 없음.
+- 결정 필요: 1 안내 [A: 짧은 지연 안내+설정 버튼/B: 상세 설명] 권장 A(이해·행동 용이). 2 D-18 [A: 무음/소리 2채널/B: 1채널+무음 제어] 권장 A(설정 구분). 3 G-2 지연 [A: 실측 후 사람 판정/B: 착수 전 수치 승인] 권장 A(문서에 수치 없음). 상세 질문은 아래 1~3번.
+- 사람이 할 일: CI PR 검토·병합, 1~3번 검토, API 37 포함 실기기 G-1 시험 후 PASSED/FAILED와 근거 기록.
+- 다음 작업: G-1 PASSED 기록 확인 후 WP-10 착수 검토. 이번 세션은 CI·읽기 전용 사전 점검에서 종료.
 
 ## 현재 상태
 
@@ -16,96 +16,82 @@
 |---|---|---|
 | WP-00 | 파일럿 완료, 병합 안 함 | #1 CLOSED, 브랜치 보존 |
 | WP-01/02 | 완료 | #2/#4/#7, 아이콘 사람 작업 |
-| WP-03 | 완료 | #10/#11 MERGED |
-| WP-04 | 완료 | #14 MERGED |
-| WP-05 | 완료 | #18 MERGED |
-| WP-06 | 완료 | #15 MERGED |
-| WP-07 | 완료 | #6 MERGED |
-| WP-08 | 완료 | #19 MERGED |
-| WP-09 | 구현·자동 검증 완료, 검토 대기 | #20 OPEN, codex/9-heartbeat-recovery |
-| G-1 | MANUAL_REQUIRED | 실기기 24시간 생존 시험 |
-| WP-10 | 미착수, G-1 통과 대기 | 마감 알람·DryRun 사다리 |
-| G-2 | 미착수 | WP-10 후 밤샘 시험 |
-| WP-11/12 | 미착수 | G-2 및 D-06 등 선행 필요 |
+| WP-03/04 | 완료 | #10/#11/#14 MERGED |
+| WP-05/06/07 | 완료 | #18/#15/#6 MERGED |
+| WP-08/09 | 완료 | #19/#20 MERGED |
+| CI | 구현·로컬 검증 완료 | #21 OPEN, 최초 CI PASSED |
+| G-1 | MANUAL_REQUIRED | 실기기 24시간, PASSED 기록 없음 |
+| WP-10 | 코드 미착수 | G-1 PASSED 전 금지, 사전 문서 점검만 |
+| G-2 / WP-11/12 | 대기 | 밤샘 시험·D-06 등 선행 필요 |
 
 ## 열린 PR·기준점
 
-- main `0f2c6cd`에서 WP-09 브랜치를 생성했다. main에 직접 push하지 않는다.
-- 작업 0: git fetch 및 main 최신 확인. PR #17/#18/#19 모두 MERGED.
-- 세 PR의 mergeable/mergeStateStatus는 UNKNOWN(병합된 PR). 병합 전 충돌 PR 없음.
-- #17 D-14·운영 문서, #18 설정, #19 수집 서비스 병합 확인 후 WP-09 시작.
-- 현재 열린 PR: [#20 WP-09](https://github.com/hck2025/Anbu/pull/20). 생성 전 gh pr list는 열린 PR 0개였다.
+- 최신 main `0a0d523`(PR #20 merge). git fetch 후 main fast-forward, codex/ci-android 생성.
+- `gh pr view 20`: MERGED, mergedAt=2026-10-16T11:04:15Z, mergeable UNKNOWN(병합된 PR).
+- 열린 PR: [#21 Android CI·WP-10 사전 점검](https://github.com/hck2025/Anbu/pull/21). main 직접 push/자동 merge 없음.
+- 사람의 .idea/deploymentTargetSelector.xml·.idea/gradle.xml 변경 유지, 미커밋.
+- local.properties·키·홈 설정은 읽거나 커밋하지 않음.
+
+## 이번 검증·APK
+
+- 기준선 `gradlew.bat testDebugUnitTest assembleDebug`: PASSED(UP-TO-DATE). XML 67개, 실패/오류 0.
+- CI 동등 명령 `gradlew.bat --no-daemon testDebugUnitTest lintDebug assembleDebug`: PASSED.
+- YAML: PASSED — 로컬 PyYAML 6.0.3 파싱, 이벤트·권한·40자리 SHA·Java/cache·명령·실패 artifact 확인.
+- APK: `app/build/outputs/apk/debug/app-debug.apk` (13,838,451 bytes). 설치는 G-1 절차 참조.
+- 실제 Actions: [38892574414](https://github.com/hck2025/Anbu/actions/runs/38892574414) PASSED(SHA 6324a1b), 3개 Gradle 작업 실행 확인, Java 25.0.4+1/Gradle 9.6.0, wrapper·의존성 cache 저장 확인.
+- 후속 문서 커밋의 재실행은 PR 검사 참조(위 실행의 통과를 후속 SHA 통과로 간주하지 않음). main push는 미병합으로 NOT_RUN, 실패 artifact 경로는 성공 실행이라 미실행.
+- 이번 계측·에뮬레이터: NOT_RUN(요청 범위 제외). G-1·실기기·제조사 절전: MANUAL_REQUIRED.
+- 과거 WP-09 검증: [XML/JSON/화면](verification/wp09/README.md). API 37·35 단기 확인은 G-1 대체 아님.
 
 ## 환경·고정 버전
 
-- 패키지 `com.kghc4232.anbu`, 기본 브랜치 main.
-- minSdk 26 / targetSdk 37 / compileSdk 37. 이번 세션 변경 없음.
-- Kotlin 2.2.10, AGP 9.4.1, KSP 2.3.9, Gradle 9.6.0.
-- Compose BOM 2026.02.01, Room 2.6.1(version catalog). 의존성/DB 버전 변경 없음.
-- JDK: 셸 Temurin 21.0.9+10, 상승 Gradle launcher 17.0.17+10, daemon Java 25.
-- JDK 구분·확인 근거는 [기존 환경 기록](archive/PROGRESS_HISTORY.md)에 보존.
-- 이번 AVD: 기존 Pixel_10 API 37/Android 17, Pixel_9 API 35/Android 15.
-- AVD/시스템 이미지 생성·다운로드 없음. 실제 기기·API 36 미시험.
+- 패키지 com.kghc4232.anbu. minSdk 26 / targetSdk 37 / compileSdk 37.
+- Kotlin 2.2.10, AGP 9.4.1, KSP 2.3.9, Gradle 9.6.0, Room 2.6.1, Compose BOM 2026.02.01.
+- daemon 기준 Java 25(gradle/gradle-daemon-jvm.properties). CI도 Temurin 25 사용.
+- 로컬 셸/launcher/daemon JDK 구분은 이력 참조. SDK·도구·라이브러리·의존성 변경 없음.
 
 ## 확정·잠정 결정
 
-- D-01 minSdk 26 잠정. 임의 SDK/도구 버전 변경 금지.
-- D-02 잠정: specialUse + 용도 property. 기존 CollectorServicePolicy로 교체 지점 집중.
-- D-03 잠정: SCHEDULE_EXACT_ALARM + 안내 + 부정확 알람 폴백. 실제 구현은 WP-10.
-- D-09 승인: 대기 3/5/10분. 자동 확인·발송 조건은 임의 변경 금지.
-- D-11 승인: Room은 androidTest, 로컬 실행 가능하면 직접 실행. Robolectric 도입 없음.
-- D-14 승인 A: targetSdk 37 유지. 이후 문제가 있으면 36 하향 재검토 가능.
-- D-14 조건: WP-08 이후 서비스·알람·소리는 API 37 G-1/G-2 검증. 출시 전 원스토어 요건은 사람이 확인.
-- D-15 승인: 첫 베타 전 destructive migration 유지, 제거 시점 별도 검토.
-- D-17 승인: 홈 통계 카드 한 줄 헤더 아래 값. 홈 ON/OFF만 HTML 우선.
-- D-19 승인: DAO 삽입/Upsert Long, 수정/삭제 Int(PR #15, 설계 동기화 #16 MERGED).
-- D-20 잠정: Room KSP room.generateKotlin=true, Room 상향 시 재검토.
-- D-21 승인: 라이브러리 유입 권한도 병합 매니페스트 기준, INTERNET 없어야 함.
-- D-06(SEND_SMS 원스토어), D-16(정정 문자), D-18(소리 채널)은 기존 미결.
-- 시안: 본인 확인·온보딩은 가이드 텍스트 우선. 시스템 폰트·Theme 토큰 사용.
-- 번호 검증은 정규화 후 ASCII 10~11자리의 기존 Issue 지정 구현 유지.
-- dayKey는 현지 epoch day. 임계값은 가중 평균 clamp 후 roundToInt.
-- percentile 빈 목록/범위 밖 p는 IllegalArgumentException. 수면 시작=종료는 수면 0분.
+- D-01 minSdk 26 잠정. D-02 specialUse+용도 property 잠정, 기존 정책 교체 지점 유지.
+- D-03 잠정: SCHEDULE_EXACT_ALARM + 안내 + 부정확 폴백. 구현 시 정책 한 곳에 집중.
+- D-09 승인: 대기 3/5/10분. D-11 승인: Room androidTest, Robolectric 없음.
+- D-14 승인 A: targetSdk 37 유지, API 37 G-1/G-2 검증·출시 전 원스토어 사람 확인, 문제 시 36 재검토 가능.
+- D-15 첫 베타 전 destructive migration. D-17 홈 한 줄 헤더, 홈 ON/OFF만 HTML 우선.
+- D-19 DAO 쓰기 Long/Int 승인. D-20 room.generateKotlin=true 잠정(Room 상향 시 재검토).
+- D-21 병합 매니페스트 기준 권한 확인, INTERNET 없음. D-06/D-16/D-18 기존 미결.
+- 시스템 폰트·Theme, 번호 ASCII 10~11자리, dayKey 현지 epoch day 등 기존 규칙은 이력·설계 참조.
 
-## WP-09 검증·구현 범위
+## WP-10 문서 확정 (읽기 전용)
 
-- 상세·XML·JSON·화면: [WP-09 검증](verification/wp09/README.md). 코드 커밋 cd8c417(fd5dbff 포함).
-- testDebugUnitTest PASSED: 67개, 실패/오류/건너뜀 0. FakeClock 복구 9개·버퍼 회귀 1개 추가.
-- lintDebug PASSED(오류 0/경고 30), assembleDebug PASSED, assembleDebugAndroidTest PASSED.
-- connectedDebugAndroidTest PASSED: API 37·35 각각 8개, IT-01/02 포함, 실패/오류/건너뜀 0.
-- release 컴파일·매니페스트 PASSED. debug 진단/INTERNET/SEND_SMS 없음.
-- WorkManager 15분 안전망, 관측 40분 초과 공백, 활동 증거별 리셋/유지, 시계 역행 연결.
-- 부팅 goAsync는 8초 이내 작업 등록만 대기. Worker에서 DB·한 번 센서 읽기 수행.
-- 살아 있는 서비스는 Worker에서 버퍼 flush. 시작·중지 경합과 복구는 Mutex로 직렬화.
-- 서비스 부재 Worker는 마지막 관측을 계속 갱신해 공백을 숨기지 않는다(설계 §5-3 기준).
-- 백그라운드 FGS 시작 없음. 조용한 일일 안내 알림·보이는 앱 재진입으로 재개한다.
-- 두 API의 실제 reboot 후 BOOT SUCCEEDED/WAITING, 사용자 복귀 전 FGS 없음·복귀 후 재개 확인.
-- API 37 am kill은 FGS PID를 남김. 별도 kill -9로 실제 종료 후 Job 프로세스 복귀·FGS 부재 확인.
-- force-stop은 stopped 상태와 명시적 사용자 복귀를 구분했다. 자동 회복을 기대하지 않는다.
-- 두 API 강제 Doze 진입 확인. API 37 Job은 idle 중 bind 취소·unforce 후 완료.
-- API 37 합성 41분 공백의 실제 DB reason=0/증거=-1/recoveredAs=2 확인. 장시간 실측 아님.
-- 승인 RECEIVE_BOOT_COMPLETED만 명시(이미 라이브러리로 유입). 병합 권한 집합 추가 없음.
-- 정확 알람·권한 안내/폴백·마감 재예약·사다리·실제 SMS는 구현하지 않음(WP-10 이후).
-- 단일 센서 읽기 3초 제한은 문서에 없는 구현 선택. 미수신은 기존 증거 없음 정책 적용.
-- 실제 40분 초과 종료/Doze·FULL 센서·API 36·실기기·제조사 절전·G-1/G-2 MANUAL_REQUIRED.
-- 기존 WP별 상세 검증·D-14 근거·WP-06 막힘은 [이력](archive/PROGRESS_HISTORY.md)으로 이동.
-- 이번 재시도: [핵심 오류와 수정](verification/wp09/RETRY_LOG.md). 새 재부팅 테스트 기대값 1회 정정 후 통과.
-- UI helper의 출력 철자/인코딩 오판을 정정했으며 중간 실패·빈 파일은 통과 근거에서 제외.
-- IDE 설정 두 파일은 사람 변경 그대로 유지, local.properties 등 비밀 파일 미열람·미커밋.
+- 근거·공식 링크·권한 비교 상세: [WP-10 사전 점검](verification/WP10_PREFLIGHT.md). 설계 본문/값 변경 없음.
+- D-03 거부 시 setAndAllowWhileIdle 폴백·지연 기록은 이미 잠정 방침. 폴백 여부를 새 질문으로 올리지 않음.
+- D-04 기본 ALARM_CLOCK: DryRun 단계 setAlarmClock, 소리 exact/inexact allowWhileIdle. 상태바 아이콘 가능.
+- 대기 3/5/10분·소리 절반(1.5/2.5/5분)·저장된 절대 시각·reconcile 순서 유지. 타이머 우회 없음.
+- Doze 앱당 9분 제한은 두 allowWhileIdle API에 해당. 소리→DryRun 간격은 1.5/2.5/5분으로 모두 그보다 짧음.
+- ALARM_CLOCK 기본의 DryRun 예약을 동일 9분 제한으로 단정하지 않음. 앞선 마감과 소리 경합·권한 거부 폴백은 지연 가능.
+- 늦으면 기존 reconcile로 지난 단계를 순서대로 실행하고 planned/actual 지연 기록. 새 대기 시간이나 허용 지연 수치는 만들지 않음.
+- D-05 알림 차단 기본 SEND_SMS_AFTER_WAIT 유지하되 WP-10은 DryRun만. 실제 SMS 금지.
+- D-18 채널 생성 후 앱은 소리·중요도 동작 변경 불가(이름/설명 제외), 사용자가 시스템 설정에서 변경.
+- API 37 앱 직접 오디오: 보이는 Activity 또는 non-short FGS, 배경 target37은 WIU 역량 추가 필요.
+- 정확 알람 허용+USAGE_ALARM은 추가 WIU 요건 면제 조건이며 FGS/시작 제한 전체 면제가 아님.
+- 설계는 시스템 채널 알림 경로. 직접 재생 요건을 채널에 그대로 적용하거나 채널 소리가 항상 난다고 단정하지 않음.
+- API 37 서비스 부재·권한 거부·알림 차단·Doze·부팅 후 복귀 조합의 소리는 G-2 MANUAL_REQUIRED.
+- 권한 후보: SCHEDULE_EXACT_ALARM만 WP-10 신규 승인 목록 안. 아직 manifest에 없음, 이번 추가 없음.
+- USE_EXACT_ALARM·VIBRATE·FGS_MEDIA_PLAYBACK·MODIFY_AUDIO_SETTINGS는 목록 밖. 필요 시 §4-3 중단/승인.
+- USE_FULL_SCREEN_INTENT·실제 SEND_SMS·INTERNET은 WP-10에서 추가하지 않음. 기존 권한은 재추가 불필요.
 
 ## 결정 필요·사람이 해야 하는 일
 
-- G-1 수치 합격선은 원문에 없다. 위 DIGEST의 A/B를 참고해 실측을 검토하고 사람 판정 기록.
-- 기존 D-06/D-16/D-18의 미결 범위는 구현하지 않는다. 이번 WP-09를 막는 새 권한·버전 결정 없음.
-- [G-1 절차서](verification/G1_PROCEDURE.md): 설치·알림/배터리 설정·24시간 행동·로컬 내보내기·기록 양식.
-- API 37 포함 실기기에서 24시간 정상 사용, 재부팅 1회, 절전·배터리 최적화·제조사 차이를 시험한다.
-- 실제 SMS는 시험에서도 발송하지 않는다. 합성 버튼은 G-1 중 누르지 않는다.
-- G-1 실행 결과 링크: 없음. 판정: MANUAL_REQUIRED. 사람 확인 전 PASSED로 바꾸지 않는다.
-- 출시 전 원스토어 targetSdk·specialUse·SMS 정책 확인. D-14 공식 근거 상세는 이력 참조.
+1. **D-03 안내 문구** [질문] 권한 거부 시 지연 안내와 설정 이동 문구는? [선택지 A: “정확한 알람 권한이 꺼져 있어요. 안부 확인 알림이 늦을 수 있어요.” + “알람 설정 열기” / B: 별도 상세 설명 화면 문구를 사람이 지정] [권장: A, 지연을 알리고 바로 설정으로 이동 가능]. 폴백 정책 자체는 문서 확정이며 다시 묻지 않음. 문구는 제안·미구현.
+2. **D-18 채널 구성** [질문] 무음/소리 단계 채널은? [선택지 A: “안부 확인(무음)” LOW 무음·진동 없음 + “안부 확인(소리)” DEFAULT 시스템 기본 알림음·진동 없음의 2채널 / B: DEFAULT 1채널 + 무음 단계 silent 제어] [권장: A, 사용자 설정·단계 동작 구분 용이]. 표시 이름·기본 음원·중요도를 포함한 제안이며 미승인·미구현. 생성 후 앱이 동작을 바꿀 수 없음.
+3. **Doze/API 37 G-2 판정** [질문] 소리가 늦어 DryRun 시점과 합쳐지거나 권한 거부로 지연될 때 합격 기준은? [선택지 A: 기존 일정/reconcile을 유지하고 API 37 실제 청취·지연 기록으로 사람 판정 / B: 구현 전 사람이 허용 지연·응답 여유 기준을 별도 승인] [권장: A, 문서에 없는 수치를 임의 추가하지 않음]. 알람 방식·시간 값을 다시 묻는 항목이 아니라 미정 시험 판정 기준임.
+- 기존 G-1 수치 기준도 문서에 없음. 실측/동작 기준으로 사람 판정 또는 별도 기준 승인 필요([절차](verification/G1_PROCEDURE.md)).
+- D-06(원스토어 SMS), D-16(정정 문자)은 기존 미결 유지. 새 권한·직접 오디오·FGS 변경 필요 시 별도 승인.
+- G-1 결과 링크 없음 / 상태 MANUAL_REQUIRED. **PASSED 기록 전 WP-10 코드 구현 금지.**
+- 사람이 API 37 포함 실기기 24시간·재부팅 1회·절전·최적화·제조사 시험 후 결과·판정을 여기에 기록한다.
 
 ## 다음 작업
 
-1. WP-09 PR을 사람이 검토·병합한다. 자동 병합하지 않는다.
-2. 실기기 G-1을 수행하고 기기/API·24시간 기록·관측값·사람 판정을 여기에 기록한다.
-3. G-1 통과 기록 후에만 WP-10을 시작한다. 이번 세션은 WP-09에서 종료한다.
-4. WP-10은 D-03 잠정 방침을 한 곳의 정책으로 모으고 API 37 G-2까지 검증한다.
+1. CI PR 검토·병합(사람). 실패하면 원인 확인, 버전 문제는 임의 변경 없이 §4-3 중단.
+2. G-1 실기기 시험 결과와 PASSED/FAILED 판정을 기록한다. 합성 시나리오를 실제 24시간 자료로 쓰지 않는다.
+3. 위 1~3번을 검토하고 G-1 PASSED가 기록된 뒤 WP-10 착수를 검토한다. 이번 세션은 CI·사전 점검까지만.
