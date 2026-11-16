@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.collector.CollectorEngineTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-11-16T10:05:11.616Z" hostname="local" time="0.664">
+  <properties/>
+  <testcase name="workerHeartbeatFlushesBufferAndAdoptsClockRecoveryBeforeSaving" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.619"/>
+  <testcase name="flushRetainsSlotBoundariesAndReleaseDisablesRawEvents" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.006"/>
+  <testcase name="firstCounterSampleIsNotActivityAndFiveMinuteFlushIsEventDriven" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.006"/>
+  <testcase name="screenOnAloneAndShortScreenSessionsDoNotCount" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.006"/>
+  <testcase name="gapReliabilityAndTriggeredAlertArePreserved" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.007"/>
+  <testcase name="alertTriggeredScreenDoesNotBecomeAnUnlock" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.006"/>
+  <testcase name="rebootedCounterUsesPureDeltaAndPersistsBaseline" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.011"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

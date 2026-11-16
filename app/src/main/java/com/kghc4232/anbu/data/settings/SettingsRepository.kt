@@ -23,6 +23,10 @@ private object Keys {
     val waitMinutes = intPreferencesKey("waitMinutes")
     val guardianName = stringPreferencesKey("guardianName")
     val guardianPhone = stringPreferencesKey("guardianPhone")
+    val guardianName2 = stringPreferencesKey("guardianName2")
+    val guardianPhone2 = stringPreferencesKey("guardianPhone2")
+    val guardianName3 = stringPreferencesKey("guardianName3")
+    val guardianPhone3 = stringPreferencesKey("guardianPhone3")
     val pausedUntilTs = longPreferencesKey("pausedUntilTs")
     val monitoringEnabled = booleanPreferencesKey("monitoringEnabled")
     val lastActivityTs = longPreferencesKey("lastActivityTs")
@@ -41,6 +45,16 @@ private object Keys {
 }
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+    suspend fun setGuardians(input: List<Guardian>): ValidationResult<List<Guardian>> {
+        val result = validateGuardians(input)
+        if (result is ValidationResult.Success) dataStore.edit { prefs ->
+            val values = result.value + List(GUARDIAN_MAX - result.value.size) { Guardian() }
+            prefs[Keys.guardianName] = values[0].name; prefs[Keys.guardianPhone] = values[0].phone
+            prefs[Keys.guardianName2] = values[1].name; prefs[Keys.guardianPhone2] = values[1].phone
+            prefs[Keys.guardianName3] = values[2].name; prefs[Keys.guardianPhone3] = values[2].phone
+        }
+        return result
+    }
     suspend fun saveCollectorState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
         dataStore.edit {
             it[Keys.lastActivityTs] = activity
@@ -57,6 +71,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             waitMinutes = preferences[Keys.waitMinutes] ?: 3,
             guardianName = preferences[Keys.guardianName] ?: "",
             guardianPhone = preferences[Keys.guardianPhone] ?: "",
+            guardianName2 = preferences[Keys.guardianName2] ?: "",
+            guardianPhone2 = preferences[Keys.guardianPhone2] ?: "",
+            guardianName3 = preferences[Keys.guardianName3] ?: "",
+            guardianPhone3 = preferences[Keys.guardianPhone3] ?: "",
             pausedUntilTs = preferences[Keys.pausedUntilTs] ?: 0L,
             monitoringEnabled = preferences[Keys.monitoringEnabled] ?: false,
             lastActivityTs = preferences[Keys.lastActivityTs] ?: 0L,

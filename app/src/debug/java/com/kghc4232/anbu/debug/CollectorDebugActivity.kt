@@ -78,6 +78,10 @@ class CollectorDebugActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.safeDrawingPadding().padding(Spacing.screenMargin).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        val guardianSettings by container.settings.settings.collectAsState(initial = SettingsSnapshot())
+                        Text(stringResource(R.string.guardian_debug_recipients,
+                            com.kghc4232.anbu.notify.DryRunSmsGateway().recipients(guardianSettings.guardians).joinToString()),
+                            style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(R.string.collector_debug_title), style = MaterialTheme.typography.headlineMedium)
                         Text(stringResource(R.string.collector_debug_safety), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(if (state.running) R.string.collector_running else R.string.collector_stopped),
