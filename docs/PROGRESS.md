@@ -1,8 +1,8 @@
 # PROGRESS.md — 안부지킴이
 
-## 최신 DIGEST (2026-11-16 19:34 KST)
+## 최신 DIGEST (2026-11-16 19:36 KST)
 - 완료: 문서 PR #22, CR-02 PR #23(JVM71·lint·앱/계측 APK·API37 IT8 PASSED). CR-01 JVM79·lint·두 APK PASSED.
-- 진행 중/막힘: CR-01 최종 기기 검증 blocked(Draft 작성 중). APK 설치·재부팅 무응답으로 재시도 한도에서 중단. WP-10 미착수.
+- 진행 중/막힘: CR-01 최종 기기 검증 blocked(Draft PR #24). APK 설치·재부팅 무응답으로 재시도 한도에서 중단. WP-10 미착수.
 - 결정 필요: [질문] 기기 검증 재개 경로 [선택지 A: 기존 AVD 설치 정상화 후 재개 / B: 다른 연결 기기로 재검증] [권장: A, 승인 범위·버전 변경 없이 확인]. D-18 출시 전 확정 필요.
 - 사람이 할 일: 문서 → CR-02 → CR-01 → WP-10 순서 병합(뒤 두 항목 검증/구현 대기). 문서 병합 후 향후 WP-10 rebase 요청. CR-01 실기기 G-1b 후 G-2.
 - 다음 작업: AVD 정상 설치 확인 → CR-01 최종 계측·UI 검증 → WP-10. WP-11 미착수.
@@ -14,7 +14,7 @@
 | CI | 완료 | #21 MERGED |
 | 문서·지침 | #22 OPEN | codex/docs-cr-design, main 기준 |
 | CR-02 | 구현·검증 완료, PR 작성 중 | codex/cr2-multi-guardian, 선행 #22 |
-| CR-01 | blocked, Draft 작성 중 | codex/cr1-motion-sensing, 선행 #22/#23 |
+| CR-01 | blocked, Draft #24 | codex/cr1-motion-sensing, 선행 #22/#23 |
 | WP-10 | 미착수 | codex/10-deadline-ladder, 문서 PR 위 예정 |
 | G-1 | 조건부 통과(사용자 판정) | 기본 센서 인식 양호, 24시간·재부팅 상세 미입력 |
 | G-1b | MANUAL_REQUIRED | CR-01 병합 후 새 센싱 경로 실기기 확인 |
