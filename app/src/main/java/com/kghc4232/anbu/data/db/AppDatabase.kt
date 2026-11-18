@@ -7,8 +7,8 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [ActivityEvent::class, SlotSummary::class, GapLog::class, MonitoringGap::class,
-        AlertLog::class, PersonalThreshold::class],
-    version = 1,
+        AlertLog::class, PersonalThreshold::class, AlertRecipient::class],
+    version = 2,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {

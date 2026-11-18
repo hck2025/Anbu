@@ -1,6 +1,6 @@
 <resources>
     <string name="collector_debug_title">수집 서비스 디버그</string>
-    <string name="collector_debug_safety">강제 활동은 시험 기록만 저장해요. 알람 예약과 문자 발송은 하지 않아요.</string>
+    <string name="collector_debug_safety">강제 활동은 시험 기록만 저장해요. 알람은 시험용으로 예약하며 실제 문자는 보내지 않아요.</string>
     <string name="collector_running">서비스 실행 중</string>
     <string name="collector_stopped">서비스 정지</string>
     <string name="collector_level">신호 등급: %1$s</string>
@@ -26,4 +26,8 @@
     <string name="recovery_simulate_gap">공백 시나리오 (DryRun, 시험 전용)</string>
     <string name="recovery_export">복구 진단 기록 내보내기</string>
     <string name="recovery_export_filename">anbu-g1-report.json</string>
+    <string name="ladder_debug_start">DryRun 사다리 시험 (실제 3/5/10분)</string>
+    <string name="ladder_debug_fixture">시험 보호자 3명 채우기 (빈 목록만)</string>
+    <string name="ladder_debug_guardian">시험 보호자 %1$d</string>
+    <string name="ladder_debug_status">사다리 기록: %1$s</string>
 </resources>

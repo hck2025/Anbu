@@ -31,6 +31,7 @@ class SafetyNetWorker(context: Context, params: WorkerParameters) : CoroutineWor
             RecoveryTrigger.BOOT else RecoveryTrigger.WORKER
         return try {
             val outcome = container.recovery.recover(trigger)
+            container.ladder.check(forceReschedule = true)
             if (container.recoveryStore.snapshot().monitoringEnabled) RecoveryWorkScheduler.ensure(applicationContext)
             Result.success(workDataOf("trigger" to trigger.name, "outcome" to outcome.name,
                 "finishedAt" to container.clock.nowMillis()))
