@@ -4,8 +4,8 @@
 - 완료: #22·#23 MERGED. CR-01 [PR #24](https://github.com/hck2025/Anbu/pull/24) Ready(JVM79·API37/35 IT각8). WP-10 [PR #25](https://github.com/hck2025/Anbu/pull/25) 구현·G-2 절차 작성, JVM86·lint·앱/계측 APK PASSED. 계측 API37 Gradle10·API35 직접 runner10 PASSED.
 - 진행 중/막힘: API35 최종 connectedDebugAndroidTest는 XML0건으로 FAILED, 직접 계측 통과와 별도 기록. 실기기·청취·Doze·G-1b/G-2는 MANUAL_REQUIRED. WP-11 미착수.
 - 결정 필요: D-18 [질문] 출시 채널 소리·중요도 [선택지 A: 개발 2채널 유지 / B: 사람 대안 지정] [권장: A로 베타 실측 후 확정]. 기존 D-06·D-16 미결 유지.
-- 사람이 할 일: #24 → #25 순서로 검토·병합(PROGRESS 충돌 시 최신 검증 보존). adb/AVD 간헐 연결 확인, 서버 재시작은 이번 세션 1회(공유 도구 영향). CR-01 실기기 G-1b 후 G-2.
-- 다음 작업: [CR-01 실기기 확인](verification/CR01_DEVICE_CHECK.md) → [G-2 밤샘 시험](verification/G2_PROCEDURE.md). 이번 세션은 여기서 멈춤, 자동 병합 없음.
+- 사람이 할 일: #24 → #25 순서로 검토·병합. #24 병합 후 #25에 main 반영·충돌 검증 필요(PROGRESS 최신 검증 보존). adb/AVD 간헐 연결 확인, 서버 재시작은 이번 세션 1회(공유 도구 영향). CR-01 실기기 G-1b 후 G-2.
+- 다음 작업: [CR-01 실기기 확인](https://github.com/hck2025/Anbu/blob/codex/cr1-motion-sensing/docs/verification/CR01_DEVICE_CHECK.md) → [G-2 밤샘 시험](verification/G2_PROCEDURE.md). 이번 세션은 여기서 멈춤, 자동 병합 없음.
 
 ## 현재 상태·PR
 | 항목 | 상태 | 근거 |
@@ -16,7 +16,7 @@
 | 문서·지침 | #22 MERGED | main 5d92dd0에 포함 |
 | CR-02 | #23 MERGED | main 5d92dd0에 포함 |
 | CR-01 | #24 OPEN, Ready | main 병합 후 기기 검증, 구현 변경 없음 |
-| WP-10 | #25 OPEN | codex/10-deadline-ladder, main 5d92dd0 기준·#24 코드 독립 |
+| WP-10 | #25 OPEN, Ready | codex/10-deadline-ladder, main 5d92dd0 기준·#24 코드 독립 |
 | G-1 | 조건부 통과(사용자 판정) | 기본 센서 인식 양호, 24시간·재부팅 상세 미입력 |
 | G-1b | MANUAL_REQUIRED | CR-01 병합 후 새 센싱 경로 실기기 확인 |
 | G-2 | MANUAL_REQUIRED | G-1b 확인 후 시작, 밤샘 |
