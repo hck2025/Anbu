@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.kghc4232.anbu.logic.SleepTimeTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-16T10:23:56.782Z" hostname="local" time="0.003">
+<testsuite name="com.kghc4232.anbu.logic.SleepTimeTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-18T07:47:00.142Z" hostname="local" time="0.002">
   <properties/>
   <testcase name="ut01_startAlreadyInsidePreviousNight" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.001"/>
   <testcase name="ut01_daytimeWindowAndPartialOverlap" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
   <testcase name="ut02_stopsAfterFourIterations" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
-  <testcase name="sleepWindowBoundariesAndEqualMinutes" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.001"/>
-  <testcase name="ut01_noOverlapOrNoSleep" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
+  <testcase name="sleepWindowBoundariesAndEqualMinutes" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
+  <testcase name="ut01_noOverlapOrNoSleep" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.001"/>
   <testcase name="ut02_noSleepIsSimpleAddition" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
   <testcase name="ut01_overnightAndMultipleDays" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
-  <testcase name="ut02_deadlineConvergesAfterWakeUp" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.001"/>
+  <testcase name="ut02_deadlineConvergesAfterWakeUp" classname="com.kghc4232.anbu.logic.SleepTimeTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>
 </testsuite>

@@ -1,0 +1,2 @@
+16:30:14 - 0x00000000 pid= 8179 uid=10233 samplingPeriod=   N/A  us batchingPeriod=   N/A  us result=OK (sensor, package): (Goldfish 3-axis Accelerometer, com.kghc4232.anbu.collector.AndroidMovementReader$sample$1)
+16:30:06 + 0x00000000 pid= 8179 uid=10233 samplingPeriod=   40000us batchingPeriod=       0us result=OK (sensor, package): (Goldfish 3-axis Accelerometer, com.kghc4232.anbu.collector.AndroidMovementReader$sample$1)

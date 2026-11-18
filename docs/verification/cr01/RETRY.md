@@ -39,3 +39,31 @@ BUILD SUCCESSFUL in 35s
 ```
 
 설치 복구 시도: (1) Gradle 스트리밍 설치 실패 (2) adb install --no-streaming -r로 APK 복사 성공 후 설치 응답 없음, 중단 (3) 기존 AVD adb reboot도 응답 없음, 클라이언트 중단. 데이터 초기화·AVD 삭제·이미지/버전 변경·호스트 인증 키 조작 없음. §5에 따라 중단, 사용자 기기 상태 확인 필요.
+
+## 2026-11-18 재개 진단(설치 전)
+
+
+
+Name   : adb.exe
+Source : C:\Users\ditmd\AppData\Local\Android\Sdk\platform-tools\adb.exe
+Path   : C:\Users\ditmd\AppData\Local\Android\Sdk\platform-tools\adb.exe
+
+
+
+
+Android Debug Bridge version 1.0.41
+Version 37.0.1-15733141
+Installed as C:\Users\ditmd\AppData\Local\Android\Sdk\platform-tools\adb.exe
+Running on Windows 10.0.26200
+
+List of devices attached
+emulator-5554          device product:sdk_gphone16k_x86_64 model:sdk_gphone16k_x86_64 device:emu64xa16k transport_id:1
+emulator-5556          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:3
+
+
+Get-Command adb -All 결과는 SDK platform-tools 1개. 여러 adb 경로 없음. 두 기기는 device이므로 kill/start-server 하지 않음.
+2026-11-18 API35 UI 점검 중 device offline. 다른 adb 도구에 영향을 줄 수 있음을 기록하고 사용자 지침에 따라 kill/start-server를 이번 세션 1회만 수행.
+List of devices attached
+emulator-5554          device product:sdk_gphone16k_x86_64 model:sdk_gphone16k_x86_64 device:emu64xa16k transport_id:1
+emulator-5556          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:5
+

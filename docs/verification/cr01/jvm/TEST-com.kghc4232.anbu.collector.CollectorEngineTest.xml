@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.kghc4232.anbu.collector.CollectorEngineTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-16T10:23:56.665Z" hostname="local" time="0.041">
+<testsuite name="com.kghc4232.anbu.collector.CollectorEngineTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-18T07:46:59.438Z" hostname="local" time="0.188">
   <properties/>
-  <testcase name="workerHeartbeatFlushesBufferAndAdoptsClockRecoveryBeforeSaving" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.02"/>
-  <testcase name="flushRetainsSlotBoundariesAndReleaseDisablesRawEvents" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
-  <testcase name="firstCounterSampleIsNotActivityAndFiveMinuteFlushIsEventDriven" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
+  <testcase name="workerHeartbeatFlushesBufferAndAdoptsClockRecoveryBeforeSaving" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.172"/>
+  <testcase name="flushRetainsSlotBoundariesAndReleaseDisablesRawEvents" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.002"/>
+  <testcase name="firstCounterSampleIsNotActivityAndFiveMinuteFlushIsEventDriven" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.002"/>
   <testcase name="strongMovementConfirmsWithoutStepsAndDoesNotDoubleCountCounter" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
-  <testcase name="screenOnAloneAndShortScreenSessionsDoNotCount" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
+  <testcase name="screenOnAloneAndShortScreenSessionsDoNotCount" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.001"/>
   <testcase name="gapReliabilityAndTriggeredAlertArePreserved" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
-  <testcase name="alertTriggeredScreenDoesNotBecomeAnUnlock" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.002"/>
+  <testcase name="alertTriggeredScreenDoesNotBecomeAnUnlock" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.001"/>
   <testcase name="rebootedCounterUsesPureDeltaAndPersistsBaseline" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
   <system-out><![CDATA[]]></system-out>
   <system-err><![CDATA[]]></system-err>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.kghc4232.anbu.data.settings.SettingsValidationTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-16T10:23:56.748Z" hostname="local" time="0.002">
+<testsuite name="com.kghc4232.anbu.data.settings.SettingsValidationTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-18T07:47:00.109Z" hostname="local" time="0.001">
   <properties/>
   <testcase name="ut14_phoneNormalizationRetainsAsciiDigitsOnly" classname="com.kghc4232.anbu.data.settings.SettingsValidationTest" time="0.0"/>
   <testcase name="ut14_sleepMinuteBoundsIncludeMidnightAndLastMinute" classname="com.kghc4232.anbu.data.settings.SettingsValidationTest" time="0.0"/>

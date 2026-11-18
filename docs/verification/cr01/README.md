@@ -1,3 +1,25 @@
+# CR-01 최신 검증 — 2026-11-18
+
+상태: PASSED, Ready for review. 실기기 정확도·배터리·가방 오탐·Doze 창 전달은 MANUAL_REQUIRED.
+실행 SHA 638f92846cfd36e87d19a7aa03f05f8657653ef3(main 병합, 동작 변경 없음).
+APK SHA256: 73BC7AAB9F93CD810CAB8159A531132990A4F8FD6DABA1559AA1766D9D285F76.
+
+| 명령 | 결과 |
+|---|---|
+| testDebugUnitTest | PASSED — 79개/실패0/오류0, --rerun-tasks로 실제 재실행 |
+| lintDebug / assembleDebug / assembleDebugAndroidTest | PASSED |
+| connectedDebugAndroidTest API37 | PASSED — Pixel_10/emulator-5554, XML 8개/실패0/오류0 |
+| connectedDebugAndroidTest API35 | PASSED — Pixel_9/emulator-5556 단독 재실행, XML 8개/실패0/오류0 |
+
+- 최초 API35 XML은0건이어서 통과로 세지 않았고, 서버 재시작 후 ANDROID_SERIAL로 분리 재실행했다. 두 보존 XML은 각각8건이다.
+- ADB 경로1개/버전37.0.1-15733141/초기device2대, 원문은 RETRY.md. offline 발생 시 서버 kill/start 1회만 시행(다른 adb 도구 영향 기록), 복귀 후 추가 재시작·reboot·no-streaming 시도 없음.
+- 두 API debug 서비스 시작 → 합성 걷기 창0→1 → flush → 실제 DB stepSum 합계10 → 서비스 중지 확인. 실제 센서 걷기를 검증한 것은 아니다.
+- API37 sensorservice: 40000us 등록/해제 이력, 중지 후 열린 event connections는 시스템 WM/FaceDownDetector뿐. 과거 Client Listener 목록과 현재 연결을 혼동하지 않음. API35도 해제 이력 확인.
+- 권한 집합8개 main과 동일, INTERNET/SEND_SMS 없음, logic Android import 없음.
+- [API37 화면](api37-active.png), [API35 화면](api35-active.png), [현재 연결 증거](sensors-api37-stopped.txt), [XML](connected).
+- sqlite3 바이너리 미탑재로 DB를 로컬 임시 폴더에만 읽어 aggregate를 조회했다. DB 원본·번호·원시 걸음값은 커밋/출력하지 않았다.
+
+## 2026-11-16 이력 (이하 당시 기록, 현재 상태는 위 결과)
 # CR-01 검증 (2026-11-16)
 
 최종 상태: **blocked / Draft**. JVM·빌드는 통과했으나 AVD 설치·재부팅 경로가 응답하지 않아 §5 재시도 한도에서 중단했다.

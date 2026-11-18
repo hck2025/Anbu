@@ -1,11 +1,11 @@
 # PROGRESS.md — 안부지킴이
 
-## 최신 DIGEST (2026-11-16 19:36 KST)
-- 완료: 문서 PR #22, CR-02 PR #23(JVM71·lint·앱/계측 APK·API37 IT8 PASSED). CR-01 JVM79·lint·두 APK PASSED.
-- 진행 중/막힘: CR-01 최종 기기 검증 blocked(Draft PR #24). APK 설치·재부팅 무응답으로 재시도 한도에서 중단. WP-10 미착수.
-- 결정 필요: [질문] 기기 검증 재개 경로 [선택지 A: 기존 AVD 설치 정상화 후 재개 / B: 다른 연결 기기로 재검증] [권장: A, 승인 범위·버전 변경 없이 확인]. D-18 출시 전 확정 필요.
-- 사람이 할 일: 문서 → CR-02 → CR-01 → WP-10 순서 병합(뒤 두 항목 검증/구현 대기). 문서 병합 후 향후 WP-10 rebase 요청. CR-01 실기기 G-1b 후 G-2.
-- 다음 작업: AVD 정상 설치 확인 → CR-01 최종 계측·UI 검증 → WP-10. WP-11 미착수.
+## 최신 DIGEST (2026-11-18)
+- 완료: #22/#23 MERGED, CR-01 #24 기기 검증 재개 완료(JVM79·lint·앱/계측 APK·API37/35 각 IT8 PASSED), Ready for review.
+- 진행 중/막힘: WP-10 구현 준비. CR-01 실기기 정확도·배터리·가방·Doze는 MANUAL_REQUIRED. 자동 병합 없음.
+- 결정 필요: D-18 개발 잠정 유지, 출시 전 확정. 신규 승인 밖 권한·버전 결정 없음.
+- 사람이 할 일: #24 → WP-10 PR 순서 검토·병합, adb/AVD 상태 확인, CR-01 실기기 G-1b 후 G-2.
+- 다음 작업: WP-10은 main 기준 독립 구현, WP-11 미착수.
 ## 현재 상태·PR
 | 항목 | 상태 | 근거 |
 |---|---|---|
@@ -14,7 +14,7 @@
 | CI | 완료 | #21 MERGED |
 | 문서·지침 | #22 OPEN | codex/docs-cr-design, main 기준 |
 | CR-02 | 구현·검증 완료, PR 작성 중 | codex/cr2-multi-guardian, 선행 #22 |
-| CR-01 | blocked, Draft #24 | codex/cr1-motion-sensing, 선행 #22/#23 |
+| CR-01 | 검증 통과, #24 Ready | codex/cr1-motion-sensing, 선행 #22/#23 |
 | WP-10 | 미착수 | codex/10-deadline-ladder, 문서 PR 위 예정 |
 | G-1 | 조건부 통과(사용자 판정) | 기본 센서 인식 양호, 24시간·재부팅 상세 미입력 |
 | G-1b | MANUAL_REQUIRED | CR-01 병합 후 새 센싱 경로 실기기 확인 |
@@ -67,14 +67,14 @@
 - 실제 온보딩 보호자 추가·글꼴1.5·스크롤 확인, 구성 변경 슬롯 손실을 saveable로 1회 수정 후 2번 슬롯 보존 확인.
 - 권한 집합 main과 동일8개, INTERNET/SEND_SMS 없음, logic Android import 없음. XML/화면 verification/cr02.
 
-## CR-01 검증·중단 기록
+## CR-01 이전 중단 기록 (2026-11-16)
 - testDebugUnitTest PASSED:79개/실패0/오류0. lintDebug/assembleDebug/assembleDebugAndroidTest PASSED.
 - connectedDebugAndroidTest FAILED: 최종 APK 설치 실패·테스트0, Gradle 성공 문구와 구분. API35 연결 없음 MANUAL_REQUIRED.
 - 스트리밍→파일 복사 설치→AVD 재부팅까지 응답 실패, §5에 따라 중단. [원문·재시도](verification/cr01/RETRY.md).
 - 초기 초안 IT8 통과를 최종 APK 결과로 쓰지 않음. 최종 UI·합성 주입·실제 센서 해제는 MANUAL_REQUIRED.
 - [79개 XML·권한·설명](verification/cr01/README.md), [G-1b 절차](verification/CR01_DEVICE_CHECK.md). 권한8개 동일, logic Android import 없음.
 - WP-10 브랜치/구현 PR 미생성. 준비용 ignored 파일은 앱 소스·커밋에 포함하지 않음. G2 절차서는 WP-10 재개 시 작성.
-## CR-01 막힘 원문 (§5)
+## CR-01 이전 막힘 원문 (§5, 2026-11-16)
 JVM AccessDenied는 테스트 수정 없이 분리 재실행 통과. 현재 막힘은 설치 경로다.
 최종 계측 원문은 아래8줄 전부이며, 실행 테스트가0이므로 PASSED로 보고하지 않는다.
 ```
@@ -105,3 +105,7 @@ BUILD SUCCESSFUL in 35s
 - debug/CollectorDebugActivity.kt: 소스별 카운트·미검증 설정·합성 걷기 창 버튼(최종 기기 실행 미완료).
 - test: MovementClassifierTest7 + CollectorEngineTest 추가1, 총 JVM79 통과.
 - DB/권한/버전/의존성은 변경하지 않음. stepSum/stepEvidence 주석만 의미 정정.
+## CR-01 재개 결과 (2026-11-18)
+- SHA638f928, JVM79 실제 재실행·lint·앱/계측APK PASSED. API37·35 각각 IT8 PASSED(XML).
+- ADB1개·device2개. offline 중 서버재시작1회, 복귀 후 API35 단독재검증. 두 API 합성 이동단위10·중지해제 확인.
+- 이전 blocked 이력은 보존, 현재 Ready. 실기기 G-1b는 MANUAL_REQUIRED. WP-10은 이 검증과 독립 진행.
