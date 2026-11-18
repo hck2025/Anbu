@@ -46,6 +46,7 @@
 - `AndroidManifest.xml`의 권한 추가. WP별 승인 권한은 setup 문서 §4를 따른다. `INTERNET`은 어떤 경우에도 추가 금지(별도 승인 전).
 - SMS 발송 조건, 대기 시간(3/5/10), 임계값 공식, 자동 확인 규칙, 정확 알람 방식, 포그라운드 서비스 타입, DB 스키마·버전.
 - 비밀 정보는 커밋하지 않는다: `local.properties`, `*.jks`, `*.keystore`, `keystore.properties`, 비밀번호, API 토큰, Discord Webhook URL, 실제 보호자 정보(이름·번호).
+- D-23: 보호자 최대 3명(1번 필수), 수신자별 결과·실패만 재시도, 전체 번호 로그 금지.
 - **디버그 빌드·테스트·CI는 실제 SMS를 절대 보내지 않는다.** debug의 `SmsGateway` 기본은 `DryRunSmsGateway`. 실제 발송 구현은 WP-12 이후, D-06 해소 뒤에만.
 - 로그에 보호자 번호, 원시 걸음 수, 사용자 식별 정보를 남기지 않는다.
 - 외부 전송·원격 저장 코드를 만들지 않는다.
@@ -53,7 +54,7 @@
 ## 6. Android 동작 규칙
 
 - 긴 지연에 `Handler.postDelayed`, `Timer`, `Thread.sleep`, 코루틴 `delay`를 쓰지 않는다. 마감·단계 알람은 AlarmManager의 **절대 시각** 알람으로 건다. 알람 수신 시 `reconcile`로 놓친 단계를 따라잡는다.
-- 가속도계 등 센서 상시 폴링 금지. 걸음은 `TYPE_STEP_COUNTER`, 움직임은 `TYPE_SIGNIFICANT_MOTION`(트리거 센서)만. 재부팅 시 걸음 카운터 리셋(`isRebooted`)을 처리한다.
+- 가속도계 상시 폴링 금지, D-22의 서비스 생존 중 저듀티 창 샘플링 허용(미검증 초안 상수 한 곳). TYPE_SIGNIFICANT_MOTION 주 수단과 선택 허용 TYPE_STEP_COUNTER 보조만 사용. 고주파 권한·위치·GMS 금지. 재부팅 시 걸음 카운터 리셋(`isRebooted`)을 처리한다.
 - `BroadcastReceiver`는 `goAsync()` 사용 시 10초 이내에 끝낸다. 무거운 작업은 위임한다.
 - `PendingIntent`는 `FLAG_IMMUTABLE`(변경이 필요하면 사유를 PR에 기재).
 - 알림 trampoline(알림 → BroadcastReceiver/Service → Activity 시작) 금지. 알림 액션은 앱이 직접 처리한다. full-screen intent 사용 금지.
@@ -82,7 +83,7 @@
 - 위 §5 경계 항목의 변경이 필요할 때
 - 문서 간 충돌, Issue와 문서의 불일치
 - 정책(SMS 권한·원스토어), OS 동작에 대한 확인 불가 사항
-- 결정 기록 D-xx 상태에 따른 처리: **승인** → 그대로 구현 / **잠정** → 구현하되 교체 지점을 한 곳(상수·정책 객체)에 모은다 / **미결** → 구현하지 말고 질문한다. (현재 미결: D-06, D-11, D-14, D-16, D-18)
+- 결정 기록 D-xx 상태에 따른 처리: **승인** → 그대로 구현 / **잠정** → 구현하되 교체 지점을 한 곳(상수·정책 객체)에 모은다 / **미결** → 구현하지 말고 질문한다. (현재 미결: D-06, D-16, D-18(개발 잠정 설정은 사용자 승인, 출시 전 확정))
 
 보고 방법: Issue 코멘트에 `needs-human`(또는 `needs-decision`, `blocked`) 라벨을 요청한다. Issue/라벨을 만들 수 없는 환경이면 PR 제목/최종 보고 맨 앞에 `[NEEDS-HUMAN]`을 붙이고 이유와 선택지를 쓴다.
 
