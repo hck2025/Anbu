@@ -2,7 +2,7 @@
 
 ## 최신 DIGEST (2026-11-16)
 - 완료: main 9581b4a, #20/#21 MERGED, 기준선 testDebugUnitTest·assembleDebug PASSED(JVM 67개). D-22/D-23 설계·지침 정정.
-- 진행 중/막힘: 문서 PR 작성 중. CR-02/CR-01/WP-10 미착수. 계측은 AVD unauthorized로 FAILED, 재연결 확인 중.
+- 진행 중/막힘: 문서 PR #22 OPEN. CR-02 구현·검증 완료(JVM71·API37 IT8), CR-01/WP-10 미착수.
 - 결정 필요: 새 권한·버전 결정 없음. D-18은 사용자 승인에 따라 개발 잠정값 허용, 출시 전 확정 필요.
 - 사람이 할 일: 문서 → CR-02 → CR-01 → WP-10 순서 병합. 문서 병합 후 WP-10 rebase 요청. CR-01 실기기 확인(G-1b) 후 G-2.
 - 다음 작업: CR-02 → CR-01 → WP-10. 구현 상한 3개, WP-11 미착수.
@@ -13,8 +13,8 @@
 | WP-00 | 파일럿 완료, 미병합 | #1 CLOSED, 브랜치 보존 |
 | WP-01~09 | 완료 | #20까지 MERGED |
 | CI | 완료 | #21 MERGED |
-| 문서·지침 | 작성 중 | codex/docs-cr-design, main 기준 |
-| CR-02 | 미착수 | codex/cr2-multi-guardian 예정 |
+| 문서·지침 | #22 OPEN | codex/docs-cr-design, main 기준 |
+| CR-02 | 구현·검증 완료, PR 작성 중 | codex/cr2-multi-guardian, 선행 #22 |
 | CR-01 | 미착수 | codex/cr1-motion-sensing 예정 |
 | WP-10 | 미착수 | codex/10-deadline-ladder, 문서 PR 위 예정 |
 | G-1 | 조건부 통과(사용자 판정) | 기본 센서 인식 양호, 24시간·재부팅 상세 미입력 |
@@ -61,3 +61,9 @@
 2. 사람 병합: 문서 → CR-02 → CR-01 → WP-10. 문서 병합 후 WP-10 rebase 요청.
 3. CR-01 병합 후 실기기 새 경로 확인(G-1b). G-1b 뒤에만 G-2 시작.
 4. WP-10 구현은 G-1b 전 가능. WP-11은 이번 세션 시작하지 않음.
+
+## CR-02 검증
+- testDebugUnitTest/lintDebug/assembleDebug/assembleDebugAndroidTest PASSED, JVM71/실패0/오류0.
+- connectedDebugAndroidTest PASSED(API37 IT8). API35는 온라인 연결 불가 MANUAL_REQUIRED.
+- 실제 온보딩 보호자 추가·글꼴1.5·스크롤 확인, 구성 변경 슬롯 손실을 saveable로 1회 수정 후 2번 슬롯 보존 확인.
+- 권한 집합 main과 동일8개, INTERNET/SEND_SMS 없음, logic Android import 없음. XML/화면 verification/cr02.

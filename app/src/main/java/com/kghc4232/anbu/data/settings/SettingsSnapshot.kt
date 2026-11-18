@@ -12,6 +12,10 @@ data class SettingsSnapshot(
     val waitMinutes: Int = 3,
     val guardianName: String = "",
     val guardianPhone: String = "",
+    val guardianName2: String = "",
+    val guardianPhone2: String = "",
+    val guardianName3: String = "",
+    val guardianPhone3: String = "",
     val pausedUntilTs: Long = 0L,
     val monitoringEnabled: Boolean = false,
     val lastActivityTs: Long = 0L,
@@ -27,4 +31,8 @@ data class SettingsSnapshot(
     val lastSafetyNetRunTs: Long = 0L,
     val testSmsCountDate: String = "",
     val testSmsCountToday: Int = 0
-)
+) {
+    val guardians: List<Guardian> get() = listOf(Guardian(guardianName, guardianPhone),
+        Guardian(guardianName2, guardianPhone2), Guardian(guardianName3, guardianPhone3))
+        .filter { it.name.isNotBlank() || it.phone.isNotBlank() }
+}

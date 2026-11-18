@@ -114,7 +114,7 @@ fun GuardianSettingsScreen(
 }
 
 @Composable
-private fun GuardianField(
+internal fun GuardianField(
     value: String, onChange: (String) -> Unit, label: Int, placeholder: Int,
     @DrawableRes icon: Int, error: Boolean, keyboard: KeyboardType
 ) {

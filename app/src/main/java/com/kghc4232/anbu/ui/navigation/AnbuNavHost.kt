@@ -12,6 +12,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import kotlinx.coroutines.flow.first
+import androidx.compose.ui.platform.LocalContext
+import com.kghc4232.anbu.AnbuApplication
+import com.kghc4232.anbu.data.settings.*
 import androidx.compose.ui.Alignment
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -44,6 +49,7 @@ object AnbuRoutes {
     const val CheckIn = "checkin"
     const val Settings = "settings"
     const val Guardian = "settings/guardian"
+    const val GuardianOnboarding = "onboarding/guardian"
     const val Detection = "settings/detection"
 
     fun onboarding(step: OnboardingStep): String = "onboarding/${step.name}"
@@ -59,8 +65,19 @@ fun AnbuNavHost(
         if (!navController.popBackStack()) navController.navigate(AnbuRoutes.Home) { launchSingleTop = true }
     }
     // WP-05 demo state only; persistent settings and permissions are connected in WP-11 (#9).
-    var guardianName by rememberSaveable { mutableStateOf("") }
-    var guardianPhone by rememberSaveable { mutableStateOf("") }
+    val repository = (LocalContext.current.applicationContext as AnbuApplication).container.settings
+    val persisted by repository.settings.collectAsState(initial = SettingsSnapshot())
+    val guardianSaver = listSaver<List<Guardian>, String>(
+        save = { it.flatMap { g -> listOf(g.name, g.phone) } },
+        restore = { it.chunked(2).map { pair -> Guardian(pair[0], pair[1]) } })
+    var guardians by rememberSaveable(stateSaver = guardianSaver) { mutableStateOf(listOf(Guardian())) }
+    var guardiansLoaded by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!guardiansLoaded) {
+            guardians = repository.settings.first().guardians.ifEmpty { listOf(Guardian()) }
+            guardiansLoaded = true
+        }
+    }
     var attemptedSave by rememberSaveable { mutableStateOf(false) }
     var threshold by rememberSaveable { mutableIntStateOf(360) }
     var sleepStart by rememberSaveable { mutableIntStateOf(1380) }
@@ -70,7 +87,7 @@ fun AnbuNavHost(
     val scope = rememberCoroutineScope()
     val saved = stringResource(R.string.settings_saved)
     val preparing = stringResource(R.string.settings_preparing)
-    val testPreparing = stringResource(R.string.settings_test_preparing)
+    val testPreparing = stringResource(R.string.guardian_test_preparing_multi)
     fun unavailable() { scope.launch { snack.showSnackbar(preparing) } }
     Box(modifier.fillMaxSize()) {
     // TODO(WP-11, #12): 온보딩 완료 여부와 열린 알림에 따른 실제 시작 화면 분기.
@@ -102,7 +119,7 @@ fun AnbuNavHost(
                     if (next != null) {
                         navController.navigate(AnbuRoutes.onboarding(next)) { launchSingleTop = true }
                     } else {
-                        navController.navigate(AnbuRoutes.Home) {
+                        navController.navigate(AnbuRoutes.GuardianOnboarding) {
                             popUpTo(AnbuRoutes.Welcome) { inclusive = true }
                             launchSingleTop = true
                         }
@@ -115,16 +132,22 @@ fun AnbuNavHost(
             }
         }
         composable(AnbuRoutes.Settings) {
-            SettingsMainScreen(SettingsUiState(guardianSummary = guardianName, thresholdMinutes = threshold,
+            SettingsMainScreen(SettingsUiState(guardianSummary = persisted.guardians.joinToString { it.name }, thresholdMinutes = threshold,
                 sleepStartMinutes = sleepStart, sleepEndMinutes = sleepEnd, waitMinutes = wait), ::close,
                 { navController.navigate(AnbuRoutes.Guardian) }, { navController.navigate(AnbuRoutes.Detection) },
                 ::unavailable, ::unavailable, ::unavailable, ::unavailable)
         }
-        composable(AnbuRoutes.Guardian) {
-            GuardianSettingsScreen(guardianName, guardianPhone, false, { guardianName = it }, { guardianPhone = it },
-                onSave = { attemptedSave = true; if (guardianName.isNotBlank() && guardianPhone.isNotBlank()) scope.launch { snack.showSnackbar(saved) } },
-                onTestSms = { scope.launch { snack.showSnackbar(testPreparing) } }, onBack = ::close,
-                nameError = attemptedSave && guardianName.isBlank(), phoneError = attemptedSave && guardianPhone.isBlank())
+        listOf(AnbuRoutes.Guardian, AnbuRoutes.GuardianOnboarding).forEach { route ->
+            composable(route) {
+                MultiGuardianScreen(guardians, { guardians = it }, attemptedSave,
+                    onboarding = route == AnbuRoutes.GuardianOnboarding,
+                    onSave = { attemptedSave = true; scope.launch {
+                        if (repository.setGuardians(guardians) is ValidationResult.Success) {
+                            snack.showSnackbar(saved)
+                            if (route == AnbuRoutes.GuardianOnboarding) navController.navigate(AnbuRoutes.Home) else close()
+                        }
+                    } }, onTest = { scope.launch { snack.showSnackbar(testPreparing) } }, onBack = ::close)
+            }
         }
         composable(AnbuRoutes.Detection) {
             DetectionSettingsScreen(threshold, sleepStart, sleepEnd, wait, { threshold = it }, { sleepStart = it },

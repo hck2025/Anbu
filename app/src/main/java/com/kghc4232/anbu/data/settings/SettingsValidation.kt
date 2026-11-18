@@ -8,7 +8,7 @@ sealed interface ValidationResult<out T> {
 }
 
 enum class SettingsValidationError {
-    INVALID_WAIT_MINUTES, INVALID_BASE_THRESHOLD, INVALID_PHONE_LENGTH, INVALID_SLEEP_MINUTE
+    INVALID_GUARDIANS, DUPLICATE_GUARDIAN, INVALID_WAIT_MINUTES, INVALID_BASE_THRESHOLD, INVALID_PHONE_LENGTH, INVALID_SLEEP_MINUTE
 }
 
 fun validateWaitMinutes(value: Int): ValidationResult<Int> =

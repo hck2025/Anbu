@@ -128,4 +128,12 @@
     <string name="recovery_stopped">안부 감지가 멈췄어요</string>
     <string name="recovery_gap">안부 감지가 잠시 멈췄었어요</string>
     <string name="recovery_resume">눌러서 다시 켜 주세요</string>
+    <string name="guardian_slot">보호자 %1$d · %2$s</string>
+    <string name="guardian_required">필수</string>
+    <string name="guardian_optional">선택</string>
+    <string name="guardian_add">보호자 더 추가하기</string>
+    <string name="guardian_remove">이 보호자 삭제</string>
+    <string name="guardian_list_error">1번 이름과 번호를 입력해 주세요. 번호는 10~11자리이며 중복 등록할 수 없어요.</string>
+    <string name="guardian_test_preparing_multi">등록한 보호자 시험 발송은 준비 중이에요. 실제 문자를 보내지 않아요.</string>
+    <string name="guardian_debug_recipients">DryRun 등록한 보호자(번호 마스킹): %1$s</string>
 </resources>
