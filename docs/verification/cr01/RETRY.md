@@ -66,4 +66,3 @@ Get-Command adb -All 결과는 SDK platform-tools 1개. 여러 adb 경로 없음
 List of devices attached
 emulator-5554          device product:sdk_gphone16k_x86_64 model:sdk_gphone16k_x86_64 device:emu64xa16k transport_id:1
 emulator-5556          device product:sdk_gphone64_x86_64 model:sdk_gphone64_x86_64 device:emu64xa transport_id:5
-
