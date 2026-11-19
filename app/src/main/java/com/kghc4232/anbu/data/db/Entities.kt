@@ -1,6 +1,5 @@
 package com.kghc4232.anbu.data.db
 
-import androidx.room.ForeignKey
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -55,7 +54,7 @@ data class AlertLog(
     val stage: Int,                     // 0=무음, 1=소리, 2=SMS 단계
     val soundAt: Long? = null,          // 실제 소리 단계 실행 시각 (지연 측정용)
     val smsSentAt: Long? = null,        // 실제 SMS 발송 요청 시각 (지연 측정용)
-    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한없음 3=요청됨 4=DryRun (수신자별 호환 집계)
+    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한없음 3=요청됨(결과 대기)
     val smsAttempts: Int = 0,           // [신규] SMS 발송 시도 횟수
     val resolvedAt: Long? = null,
     val resolution: Int? = null,        // 0=버튼, 1=자동확인, 2=시간초과(SMS), 3=일시정지/해제, 4=알림 차단으로 건너뜀(SKIP_AND_WARN)
@@ -69,10 +68,3 @@ data class PersonalThreshold(
     val learnedMin: Int, val sampleCount: Int,
     val feedbackAdjustMin: Int, val updatedAt: Long
 )
-
-// D-23 approved first recipient write in WP-10. Local snapshot only; never log the phone.
-@Entity(tableName = "alert_recipient", primaryKeys = ["alertId", "ordinal"],
-    foreignKeys = [ForeignKey(entity = AlertLog::class, parentColumns = ["id"], childColumns = ["alertId"], onDelete = ForeignKey.CASCADE)],
-    indices = [Index("alertId")])
-data class AlertRecipient(val alertId: Long, val ordinal: Int, val name: String, val phone: String,
-    val result: Int? = null, val attempts: Int = 0, val sentAt: Long? = null, val retryAt: Long? = null)

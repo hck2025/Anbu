@@ -14,7 +14,6 @@ import kotlinx.coroutines.launch
 fun ComponentActivity.resumeDesiredMonitoring() {
     val container = (application as AnbuApplication).container
     lifecycleScope.launch {
-        val wasAlive = container.alive.aliveSince != 0L
         if (container.settings.settings.first().monitoringEnabled && container.alive.aliveSince == 0L &&
             !container.alive.inTransition && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             try { ContextCompat.startForegroundService(this@resumeDesiredMonitoring,
@@ -22,6 +21,5 @@ fun ComponentActivity.resumeDesiredMonitoring() {
             catch (_: IllegalStateException) { container.publish(container.collectorState.value.copy(failed = true)) }
             catch (_: SecurityException) { container.publish(container.collectorState.value.copy(failed = true)) }
         }
-        if (wasAlive) container.ladder.check(forceReschedule = true)
     }
 }

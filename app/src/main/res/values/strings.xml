@@ -136,16 +136,4 @@
     <string name="guardian_list_error">1번 이름과 번호를 입력해 주세요. 번호는 10~11자리이며 중복 등록할 수 없어요.</string>
     <string name="guardian_test_preparing_multi">등록한 보호자 시험 발송은 준비 중이에요. 실제 문자를 보내지 않아요.</string>
     <string name="guardian_debug_recipients">DryRun 등록한 보호자(번호 마스킹): %1$s</string>
-    <string name="ladder_title">안부 확인 시험</string>
-    <string name="ladder_sound_title">안부 확인 시험 · 소리 단계</string>
-    <string name="ladder_dry_notice">DryRun 시험이에요. 실제 문자를 보내지 않아요.</string>
-    <string name="ladder_dry_message">안부 확인 DryRun 시험 기록. 실제 문자 발송 없음.</string>
-    <string name="ladder_quiet_channel">안부 확인 시험 · 무음</string>
-    <string name="ladder_sound_channel">안부 확인 시험 · 소리</string>
-    <string name="ladder_partial">문자 시험: 일부 수신자 처리 실패</string>
-    <string name="ladder_all_failed">문자 시험: 모든 수신자 처리 실패 또는 보호자 미등록</string>
-    <string name="ladder_alarm_hint">정확한 알람 권한이 꺼져 있어요. 안부 확인 알림이 늦을 수 있어요.</string>
-    <string name="ladder_alarm_settings">알람 설정 열기</string>
-    <string name="ladder_exact">정확한 알람 허용</string>
-    <string name="ladder_inexact">부정확 알람 · 지연 가능</string>
 </resources>

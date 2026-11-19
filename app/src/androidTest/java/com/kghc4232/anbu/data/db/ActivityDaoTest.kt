@@ -13,28 +13,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ActivityDaoTest {
-    @Test fun recipientRoundTripRetriesAndDuplicateSnapshotDoNotResetResults() = runBlocking {
-        val id = dao.insertAlert(alert(1000))
-        val failed = AlertRecipient(id, 1, "test1", "01000000001", result = 1, attempts = 1, sentAt = 2000, retryAt = 5000)
-        dao.insertRecipient(failed)
-        dao.insertRecipient(AlertRecipient(id, 2, "test2", "01000000002", result = 4, attempts = 1, sentAt = 2000))
-        assertEquals(listOf(failed), dao.dueRecipients(5000))
-        assertEquals(emptyList<AlertRecipient>(), dao.dueRecipients(4999))
-        assertEquals(5000L, dao.nextRecipientRetry())
-        dao.insertRecipient(AlertRecipient(id, 1, "changed", "01000000003"))
-        assertEquals(failed, dao.recipients(id).first())
-        dao.updateRecipient(failed.copy(attempts = 2, retryAt = 8000))
-        assertEquals(emptyList<AlertRecipient>(), dao.dueRecipients(9000))
-        assertNull(dao.nextRecipientRetry())
-        assertEquals(1, dao.recipients(id)[1].attempts)
-    }
-    @Test fun recipientForeignKeyCascadesWithAlertAndCancelClearsRetries() = runBlocking {
-        val id = dao.insertAlert(alert(1000))
-        dao.insertRecipient(AlertRecipient(id, 1, "test", "01000000001", 1, 1, 2000, 5000))
-        dao.cancelRecipientRetries(); assertNull(dao.recipients(id).single().retryAt)
-        database.openHelper.writableDatabase.execSQL("DELETE FROM alert_log WHERE id = ?", arrayOf(id))
-        assertEquals(emptyList<AlertRecipient>(), dao.recipients(id))
-    }
     private lateinit var database: AppDatabase
     private lateinit var dao: ActivityDao
 
@@ -115,14 +93,14 @@ class ActivityDaoTest {
         assertEquals(0, dao.overlapsMonitoringGap(1000, 2000))
     }
 
-    @Test fun it02_databaseVersionAndSevenTableNames() {
+    @Test fun it02_databaseVersionAndSixTableNames() {
         val db = database.openHelper.readableDatabase
-        assertEquals(2, db.version)
+        assertEquals(1, db.version)
         val names = mutableSetOf<String>()
         db.query("SELECT name FROM sqlite_master WHERE type = 'table'").use { cursor ->
             while (cursor.moveToNext()) names += cursor.getString(0)
         }
-        val expected = setOf("activity_event", "slot_summary", "gap_log", "monitoring_gap", "alert_log", "personal_threshold", "alert_recipient")
+        val expected = setOf("activity_event", "slot_summary", "gap_log", "monitoring_gap", "alert_log", "personal_threshold")
         assertEquals(expected, names.intersect(expected))
     }
 

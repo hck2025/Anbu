@@ -20,9 +20,8 @@ interface CollectorStore {
     suspend fun rawEventCount(): Int
 }
 
-/** Collector emits activity/deadline previews; the WP-10 adapter schedules OS alarms. */
+/** WP-08 only previews deadlines. OS alarm scheduling belongs to WP-10. */
 interface AlarmGateway {
-    fun activityAt(at: Long) {}
     fun previewDeadline(at: Long)
     val previewAt: Long
 }
@@ -52,8 +51,7 @@ class CollectorEngine(
     private val zone: ZoneId,
     private val alarms: AlarmGateway,
     private val recordRawEvents: Boolean,
-    private val publish: (CollectorState) -> Unit,
-    private val liveZone: () -> ZoneId = { zone }
+    private val publish: (CollectorState) -> Unit
 ) {
     private lateinit var settings: SettingsSnapshot
     private var state = CollectorState()
@@ -121,10 +119,10 @@ class CollectorEngine(
         if (!isActivity(type, value)) return
         val from = state.lastActivity
         val gap = ((at - from) / 60_000L).toInt() -
-            sleepOverlapMinutes(from, at, settings.sleepStartMin, settings.sleepEndMin, liveZone())
+            sleepOverlapMinutes(from, at, settings.sleepStartMin, settings.sleepEndMin, zone)
         if (at > from && gap >= Params.MIN_GAP_LOG_MIN) {
             store.insertGap(GapLog(startTs = from, endTs = at, gapMin = gap,
-                dayType = dayTypeOf(at, liveZone()).ordinal, triggeredAlert = store.openAlertTime() != null,
+                dayType = dayTypeOf(at, zone).ordinal, triggeredAlert = store.openAlertTime() != null,
                 reliable = !store.hasMonitoringGap(from, at)))
         }
         if (recordRawEvents) {
@@ -138,8 +136,8 @@ class CollectorEngine(
             store.insertEvent(ActivityEvent(ts = at, type = eventType, value = value))
             state = state.copy(storedEvents = state.storedEvents + 1)
         }
-        val key = dayKey(at, liveZone()) to slotOf(at, liveZone())
-        val previous = slots[key] ?: SlotSummary(key.first, key.second, dayTypeOf(at, liveZone()).ordinal, 0, 0)
+        val key = dayKey(at, zone) to slotOf(at, zone)
+        val previous = slots[key] ?: SlotSummary(key.first, key.second, dayTypeOf(at, zone).ordinal, 0, 0)
         slots[key] = previous.copy(eventCount = previous.eventCount + 1,
             stepSum = previous.stepSum + if (type == SignalType.STEP_DELTA) value else 0)
         state = state.copy(lastActivity = at, bufferedEvents = state.bufferedEvents + 1)
@@ -148,9 +146,8 @@ class CollectorEngine(
     }
 
     private fun updateDeadline() {
-        alarms.activityAt(state.lastActivity)
         alarms.previewDeadline(computeDeadline(state.lastActivity, state.thresholdMinutes,
-            settings.sleepStartMin, settings.sleepEndMin, liveZone()))
+            settings.sleepStartMin, settings.sleepEndMin, zone))
         state = state.copy(deadline = alarms.previewAt)
     }
 

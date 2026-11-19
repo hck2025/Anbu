@@ -10,12 +10,6 @@ import androidx.room.Upsert
 @Dao
 interface ActivityDao {
     // Issue #13 사람 승인: Room/KSP의 void 서명 오류를 피하려고 Unit 쓰기 반환형을 Long/Int로 변경한다.
-    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertRecipient(row: AlertRecipient): Long
-    @Update suspend fun updateRecipient(row: AlertRecipient): Int
-    @Query("SELECT * FROM alert_recipient WHERE alertId = :id ORDER BY ordinal") suspend fun recipients(id: Long): List<AlertRecipient>
-    @Query("SELECT * FROM alert_recipient WHERE retryAt <= :now AND result = 1 AND attempts < 2 ORDER BY retryAt") suspend fun dueRecipients(now: Long): List<AlertRecipient>
-    @Query("SELECT MIN(retryAt) FROM alert_recipient WHERE result = 1 AND attempts < 2") suspend fun nextRecipientRetry(): Long?
-    @Query("UPDATE alert_recipient SET retryAt = NULL WHERE retryAt IS NOT NULL") suspend fun cancelRecipientRetries(): Int
     @Insert suspend fun insertEvent(e: ActivityEvent): Long          // LOG_RAW_EVENTS 빌드에서만 호출
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
