@@ -1,21 +1,22 @@
 # PROGRESS.md — 안부지킴이
 
-## 최신 DIGEST (2026-11-18)
-- 완료: #22/#23 MERGED, CR-01 #24 기기 검증 재개 완료(JVM79·lint·앱/계측 APK·API37/35 각 IT8 PASSED), Ready for review.
-- 진행 중/막힘: WP-10 구현 준비. CR-01 실기기 정확도·배터리·가방·Doze는 MANUAL_REQUIRED. 자동 병합 없음.
-- 결정 필요: D-18 개발 잠정 유지, 출시 전 확정. 신규 승인 밖 권한·버전 결정 없음.
-- 사람이 할 일: #24 → WP-10 PR 순서 검토·병합, adb/AVD 상태 확인, CR-01 실기기 G-1b 후 G-2.
-- 다음 작업: WP-10은 main 기준 독립 구현, WP-11 미착수.
+## 최신 DIGEST (2026-11-18 17:22 KST)
+- 완료: #22·#23 MERGED. CR-01 [PR #24](https://github.com/hck2025/Anbu/pull/24) Ready(JVM79·API37/35 IT각8). WP-10 [PR #25](https://github.com/hck2025/Anbu/pull/25) 구현·G-2 절차 작성, JVM86·lint·앱/계측 APK PASSED. 계측 API37 Gradle10·API35 직접 runner10 PASSED.
+- 진행 중/막힘: API35 최종 connectedDebugAndroidTest는 XML0건으로 FAILED, 직접 계측 통과와 별도 기록. 실기기·청취·Doze·G-1b/G-2는 MANUAL_REQUIRED. WP-11 미착수.
+- 결정 필요: D-18 [질문] 출시 채널 소리·중요도 [선택지 A: 개발 2채널 유지 / B: 사람 대안 지정] [권장: A로 베타 실측 후 확정]. 기존 D-06·D-16 미결 유지.
+- 사람이 할 일: #24 → #25 순서로 검토·병합. #24 병합 후 #25에 main 반영·충돌 검증 필요(PROGRESS 최신 검증 보존). adb/AVD 간헐 연결 확인, 서버 재시작은 이번 세션 1회(공유 도구 영향). CR-01 실기기 G-1b 후 G-2.
+- 다음 작업: [CR-01 실기기 확인](https://github.com/hck2025/Anbu/blob/codex/cr1-motion-sensing/docs/verification/CR01_DEVICE_CHECK.md) → [G-2 밤샘 시험](verification/G2_PROCEDURE.md). 이번 세션은 여기서 멈춤, 자동 병합 없음.
+
 ## 현재 상태·PR
 | 항목 | 상태 | 근거 |
 |---|---|---|
 | WP-00 | 파일럿 완료, 미병합 | #1 CLOSED, 브랜치 보존 |
 | WP-01~09 | 완료 | #20까지 MERGED |
 | CI | 완료 | #21 MERGED |
-| 문서·지침 | #22 OPEN | codex/docs-cr-design, main 기준 |
-| CR-02 | 구현·검증 완료, PR 작성 중 | codex/cr2-multi-guardian, 선행 #22 |
-| CR-01 | 검증 통과, #24 Ready | codex/cr1-motion-sensing, 선행 #22/#23 |
-| WP-10 | 미착수 | codex/10-deadline-ladder, 문서 PR 위 예정 |
+| 문서·지침 | #22 MERGED | main 5d92dd0에 포함 |
+| CR-02 | #23 MERGED | main 5d92dd0에 포함 |
+| CR-01 | #24 OPEN, Ready | main 병합 후 기기 검증, 구현 변경 없음 |
+| WP-10 | #25 OPEN, Ready | codex/10-deadline-ladder, main 5d92dd0 기준·#24 코드 독립 |
 | G-1 | 조건부 통과(사용자 판정) | 기본 센서 인식 양호, 24시간·재부팅 상세 미입력 |
 | G-1b | MANUAL_REQUIRED | CR-01 병합 후 새 센싱 경로 실기기 확인 |
 | G-2 | MANUAL_REQUIRED | G-1b 확인 후 시작, 밤샘 |
@@ -38,7 +39,7 @@
 - JVM daemon Java25. logic/ Android import 금지. INTERNET/SEND_SMS 없음, 비밀·실제 보호자 정보 커밋 금지.
 - 기존 D-11/19/20/21 및 UI/번호 규칙은 설계 문서·이력 유지.
 
-## 이번 검증
+## 이전 검증 (2026-11-16, 최신은 아래 재개 검증)
 - 기준선 testDebugUnitTest·assembleDebug PASSED(UP-TO-DATE), XML 67개/실패0/오류0.
 - 문서 PR lintDebug·assembleDebugAndroidTest PASSED. connectedDebugAndroidTest FAILED: 두 AVD UNAUTHORIZED, No online devices found.
 - 기존 AVD만 실행(Pixel_10/API37, Pixel_9/API35 예정), 이미지 다운로드/생성 없음.
@@ -56,8 +57,8 @@
 - 공식 문서 접근 실패는 [비교표](CR_SENSOR_COMPARISON.md)에 NOT_RUN 표시.
 
 ## 다음 작업·사람이 할 일
-1. 문서 PR 생성 후 CR-02 → CR-01 → WP-10 순서로 구현, 겹치는 PR은 선행 번호 명시.
-2. 사람 병합: 문서 → CR-02 → CR-01 → WP-10. 문서 병합 후 WP-10 rebase 요청.
+1. #22/#23은 병합됨. #24 → #25 사람 검토·병합. #25는 main 기준이므로 문서 PR rebase 요청은 해소.
+2. API35 Gradle XML0건은 직접 runner10 통과와 구분. adb/AVD 진단·재시도는 각 PR RETRY 참조.
 3. CR-01 병합 후 실기기 새 경로 확인(G-1b). G-1b 뒤에만 G-2 시작.
 4. WP-10 구현은 G-1b 전 가능. WP-11은 이번 세션 시작하지 않음.
 
@@ -67,45 +68,34 @@
 - 실제 온보딩 보호자 추가·글꼴1.5·스크롤 확인, 구성 변경 슬롯 손실을 saveable로 1회 수정 후 2번 슬롯 보존 확인.
 - 권한 집합 main과 동일8개, INTERNET/SEND_SMS 없음, logic Android import 없음. XML/화면 verification/cr02.
 
-## CR-01 이전 중단 기록 (2026-11-16)
-- testDebugUnitTest PASSED:79개/실패0/오류0. lintDebug/assembleDebug/assembleDebugAndroidTest PASSED.
-- connectedDebugAndroidTest FAILED: 최종 APK 설치 실패·테스트0, Gradle 성공 문구와 구분. API35 연결 없음 MANUAL_REQUIRED.
-- 스트리밍→파일 복사 설치→AVD 재부팅까지 응답 실패, §5에 따라 중단. [원문·재시도](verification/cr01/RETRY.md).
-- 초기 초안 IT8 통과를 최종 APK 결과로 쓰지 않음. 최종 UI·합성 주입·실제 센서 해제는 MANUAL_REQUIRED.
-- [79개 XML·권한·설명](verification/cr01/README.md), [G-1b 절차](verification/CR01_DEVICE_CHECK.md). 권한8개 동일, logic Android import 없음.
-- WP-10 브랜치/구현 PR 미생성. 준비용 ignored 파일은 앱 소스·커밋에 포함하지 않음. G2 절차서는 WP-10 재개 시 작성.
-## CR-01 이전 막힘 원문 (§5, 2026-11-16)
-JVM AccessDenied는 테스트 수정 없이 분리 재실행 통과. 현재 막힘은 설치 경로다.
-최종 계측 원문은 아래8줄 전부이며, 실행 테스트가0이므로 PASSED로 보고하지 않는다.
-```
-AndroidTestRunner failed on emulator-5554
-java.lang.RuntimeException: Failed to install APK app-debug.apk: Performing Streamed Install
-adb.exe: failed to install app-debug.apk:
-at AdbApkInstaller.installApk(AdbApkInstaller.kt:162)
-at AndroidTestRunner.run(AndroidTestRunner.kt:74)
-at AndroidDeviceDescriptor$execute$runnerThread$1.run(AndroidDeviceDescriptor.kt:329)
-at java.base/java.lang.Thread.run(Thread.java:1474)
-BUILD SUCCESSFUL in 35s
-```
-1. 스트리밍 설치 실패: 앱 테스트는 시작되지 않음.
-2. --no-streaming 파일 복사 성공 후 설치 응답 없음: 중단, 테스트 실행 안 됨.
-3. adb reboot도 응답 없음: 클라이언트 중단, 실제 재부팅 성공으로 기록하지 않음.
-- AVD/사용자 데이터 초기화, 인증 키 조작, 시스템 이미지 다운로드/삭제는 하지 않았다.
-- 재개 시 먼저 같은 APK가 정상 설치되는지 사람이 확인하고 기기/API/실행 SHA를 기록한다.
-- 기기가 정상화되기 전 반복 빌드·설치로 통과를 추정하지 않는다. CR-01 Draft를 유지한다.
+## CR-01 재개 검증 (2026-11-18, #24)
+- #22/#23 병합 확인 후 main을 CR-01에 충돌 없이 병합, 동작 변경 없음. 실행 SHA 638f928.
+- 기준선·최종 testDebugUnitTest PASSED(JVM79), lintDebug/assembleDebug/assembleDebugAndroidTest PASSED.
+- connectedDebugAndroidTest PASSED(API37/35 각8), 실제 서비스·합성 창0→1·이동10단위 DB·중지 후 리스너 해제 확인.
+- adb 37.0.1 SDK 경로1개. offline 때 서버 kill/start 1회로 회복, 다른 adb 도구 영향 기록. Ready 전환·push 완료.
+- 정확도·배터리·가방 오탐·Doze 창 전달 MANUAL_REQUIRED. 근거·진단은 #24의 verification/cr01.
 
-## CR-01 구현 확인 위치
-- logic/MovementClassifier.kt: 순수 분산·주기성 분류, 초안은 MovementPolicy에 집중.
-- collector/AndroidMovementReader.kt: 비기상 절대 알람·짧은 창·취소/해제, 실제 Doze 전달은 미확인.
-- collector/AndroidStepReader.kt: 선택 허용 counter, one-shot trigger active 가드·재등록 유지.
-- collector/CollectorEngine.kt: 이동 단위·이중 가산 방지·알림 이후 강한 증거만20단위.
-- collector/RoomCollectorStore.kt: 같은 알림인지 확인 후 자동 확인 저장. 단계 UI 응답은 WP-11 범위 유지.
-- recovery/AndroidRecoveryPorts.kt: counter 권한/존재 없으면 null, 과거 가속도계 증거를 만들지 않음.
-- ui/screens/SettingsScreens.kt·Onboarding: 걸음 선택 안내와 건너뛰기, 정확도 설명 변경.
-- debug/CollectorDebugActivity.kt: 소스별 카운트·미검증 설정·합성 걷기 창 버튼(최종 기기 실행 미완료).
-- test: MovementClassifierTest7 + CollectorEngineTest 추가1, 총 JVM79 통과.
-- DB/권한/버전/의존성은 변경하지 않음. stepSum/stepEvidence 주석만 의미 정정.
-## CR-01 재개 결과 (2026-11-18)
-- SHA638f928, JVM79 실제 재실행·lint·앱/계측APK PASSED. API37·35 각각 IT8 PASSED(XML).
-- ADB1개·device2개. offline 중 서버재시작1회, 복귀 후 API35 단독재검증. 두 API 합성 이동단위10·중지해제 확인.
-- 이전 blocked 이력은 보존, 현재 Ready. 실기기 G-1b는 MANUAL_REQUIRED. WP-10은 이 검증과 독립 진행.
+## WP-10 검증 (2026-11-18, #25)
+- 실행 f2241cf(구현 b3d9cd7), 이후 문서만. testDebugUnitTest PASSED(JVM86/실패0/오류0), lintDebug/assembleDebug/assembleDebugAndroidTest PASSED.
+- connectedDebugAndroidTest: API37 PASSED(10), API35 FAILED(최종 XML0). API35 직접 AndroidJUnitRunner PASSED(10), 원문→XML 별도.
+- 3분 사다리·수신자3 DryRun/각1회. API37 재부팅 후 앱 복귀·FGS 없이 단계 알람 복구·소리 채널·DryRun 확인.
+- API35도 실제 무음→소리→DryRun 실행. 예비 API37 알림 거부 후 진행·정확 알람 거부 inexact 예약/안내 확인.
+- 자연 무활동 마감 발화·시간 변경·Doze 실측 NOT_RUN, 실기기·API36·청취·G-1b/G-2 MANUAL_REQUIRED.
+- D-18 개발 잠정 LOW 무음/DEFAULT 시스템 기본 알림음·진동 없음. 직접 오디오 없음, 출시 전 확정 필요.
+- D-23/D-15 승인 Room v2·수신자 결과/실패만 재시도. 이전 DB 이력 초기화 가능, DataStore 키 유지.
+- 권한 기존8+SCHEDULE_EXACT_ALARM만=9, INTERNET/SEND_SMS/USE_EXACT_ALARM 없음. logic Android import·버전/의존성 변경 없음.
+- APK app/build/outputs/apk/debug/app-debug.apk. [XML·기기 증거](verification/wp10/README.md), [오류·재시도](verification/wp10/RETRY.md), [G-2 절차](verification/G2_PROCEDURE.md).
+
+## 현재 PR별 검증 대조
+| 항목 | #24 CR-01 | #25 WP-10 |
+|---|---|---|
+| testDebugUnitTest | PASSED 79 | PASSED 86 |
+| lintDebug | PASSED | PASSED |
+| assembleDebug | PASSED | PASSED |
+| assembleDebugAndroidTest | PASSED | PASSED |
+| connectedDebugAndroidTest API37 | PASSED 8 | PASSED 10 |
+| connectedDebugAndroidTest API35 | PASSED 8 | FAILED XML0 |
+| API35 직접 AndroidJUnitRunner | NOT_RUN(불필요) | PASSED 10, 변환 XML 별도 |
+| 실기기 정확도·배터리·G-1b/G-2 | MANUAL_REQUIRED | MANUAL_REQUIRED |
+- #25 소스 f2241cf GitHub Actions PASSED([실행](https://github.com/hck2025/Anbu/actions/runs/44266024258)). 이후 문서 커밋 재실행은 별도.
+- 시험 종료 후 두 AVD 감지 OFF·알람 취소, 최종 기기 상태는 verification/wp10에 기록. 실제 SMS 없음.

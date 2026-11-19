@@ -1,0 +1,1 @@
+﻿{"movementUnits": 0, "alerts": [{"id": 1, "stage": 2, "plannedSoundAt": 1794989359066, "soundAt": 1794989359092, "plannedSmsAt": 1794989449066, "smsSentAt": 1794989449711, "smsResult": 4}], "recipients": [{"ordinal": 1, "result": 4, "attempts": 1}, {"ordinal": 2, "result": 4, "attempts": 1}, {"ordinal": 3, "result": 4, "attempts": 1}]}

@@ -69,6 +69,7 @@ fun SettingsMainScreen(
             PermissionRow(stringResource(R.string.welcome_notification_label), state.notificationsAllowed, onPermission)
             PermissionRow(stringResource(R.string.welcome_sms_label), state.smsAllowed, onPermission)
         }
+        com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         if (state.needsBatteryExemption) SettingsCard {
             SettingsNote(R.drawable.ic_battery_alert, stringResource(R.string.settings_battery_title))
             Text(stringResource(R.string.settings_battery_hint), style = MaterialTheme.typography.bodyMedium)

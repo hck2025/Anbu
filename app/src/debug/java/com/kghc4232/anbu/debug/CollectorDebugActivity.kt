@@ -50,6 +50,7 @@ class CollectorDebugActivity : ComponentActivity() {
             AnbuTheme {
                 val state by container.collectorState.collectAsState()
                 val scope = rememberCoroutineScope()
+                var ladderStatus by remember { mutableStateOf("") }
                 var count by remember { mutableIntStateOf(-1) }
                 var persistedAt by remember { mutableLongStateOf(0) }
                 var requestFailed by remember { mutableStateOf(false) }
@@ -86,6 +87,8 @@ class CollectorDebugActivity : ComponentActivity() {
                             com.kghc4232.anbu.logic.MovementPolicy.SAMPLE_HZ,
                             com.kghc4232.anbu.logic.MovementPolicy.WINDOW_MS / 1000,
                             com.kghc4232.anbu.logic.MovementPolicy.INTERVAL_MS / 1000), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.ladder_debug_status, ladderStatus), style = MaterialTheme.typography.bodyMedium)
+                        com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
                         Text(stringResource(R.string.collector_debug_title), style = MaterialTheme.typography.headlineMedium)
                         Text(stringResource(R.string.collector_debug_safety), style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(if (state.running) R.string.collector_running else R.string.collector_stopped),
@@ -124,12 +127,18 @@ class CollectorDebugActivity : ComponentActivity() {
                                     persistedAt = container.settings.settings.first().lastActivityTs
                                     saved = container.settings.settings.first()
                                     val report = JSONObject(container.recoveryReport())
+                                    ladderStatus = report.getJSONArray("alerts").toString() + report.getJSONArray("recipients").toString()
                                     val gaps = report.getJSONArray("monitoringGaps")
                                     gapCount = gaps.length()
                                     latestReason = if (gapCount > 0) gaps.getJSONObject(gapCount - 1).getInt("reason") else -1
                                 } catch (_: Exception) { requestFailed = true }
                             }
                         }
+                        DebugAction(R.string.ladder_debug_fixture, true) { scope.launch {
+                            if (container.recoveryStore.snapshot().guardians.isEmpty()) container.settings.setGuardians(
+                                (1..3).map { com.kghc4232.anbu.data.settings.Guardian(getString(R.string.ladder_debug_guardian, it), "0100000000$it") })
+                        } }
+                        DebugAction(R.string.ladder_debug_start, state.running) { scope.launch { container.ladder.check(scenario = true) } }
                         DebugAction(R.string.recovery_check_now, true) { RecoveryWorkScheduler.checkNow(this@CollectorDebugActivity) }
                         DebugAction(R.string.recovery_simulate_gap, !state.running) {
                             scope.launch {

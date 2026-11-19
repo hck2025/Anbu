@@ -1,0 +1,14 @@
+﻿
+      RTC_WAKEUP #21: Alarm{367e369 type 0 origWhen 1795012224666 whenElapsed 22801223 com.kghc4232.anbu}
+>       tag=*walarm*:anbu.alarm.31
+        type=RTC_WAKEUP origWhen=2026-11-18 23:30:24.666 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+        policyWhenElapsed: requester=+6h17m40s149ms app_standby=-1m10s266ms device_idle=-- battery_saver=-1m10s266ms
+        whenElapsed=+6h17m40s149ms maxWhenElapsed=+7h17m40s149ms
+        operation=PendingIntent{6bc01ee: PendingIntentRecord{2b7868f com.kghc4232.anbu broadcastIntent}}
+        idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=2, 
+android:broadcast.temporaryAppAllowlistReasonCode=-1, android:broadcast.temporaryAppAllowlistDuration=10000, 
+android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=1, 
+android:broadcast.flags=8}]
+
+
+

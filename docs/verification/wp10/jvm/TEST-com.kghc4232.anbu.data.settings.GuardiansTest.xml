@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.data.settings.GuardiansTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-11-18T08:13:17.662Z" hostname="local" time="0.388">
+  <properties/>
+  <testcase name="deletionCompactsAndOptionalBlanksDisappear" classname="com.kghc4232.anbu.data.settings.GuardiansTest" time="0.013"/>
+  <testcase name="normalizeDuplicatesAndInvalidNumbers" classname="com.kghc4232.anbu.data.settings.GuardiansTest" time="0.002"/>
+  <testcase name="requiredFirstAndMaximumThree" classname="com.kghc4232.anbu.data.settings.GuardiansTest" time="0.001"/>
+  <testcase name="legacyFirstValuesArePreservedAndAtomicWritesClearDeletedSlots" classname="com.kghc4232.anbu.data.settings.GuardiansTest" time="0.37"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
