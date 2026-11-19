@@ -1,7 +1,7 @@
 # PROGRESS.md — 안부지킴이
 
 ## 최신 DIGEST (2026-11-19 19:20 KST)
-- 완료: #24 MERGED(기준선 JVM94/API35 IT10·CI PASSED), #25 유지·#26 CLOSED. WP-11 로컬 구현 및 문서 정리 완료. JVM111·lint·두 APK PASSED, API35 직접 계측13 PASSED.
+- 완료: #24 MERGED(기준선 JVM94/API35 IT10·CI PASSED), #25 유지·#26 CLOSED. G-1/G-1b/G-2 사용자 판정 통과. WP-11 로컬 구현 및 문서 정리 완료. JVM111·lint·두 APK PASSED, API35 직접 계측13 PASSED.
 - 진행 중/막힘: WP-11 Draft·문서 PR은 push·생성 승인 대기. connectedDebugAndroidTest FAILED(3회 한도), 직접 runner 통과와 구분. API37은 사용자 요청 NOT_RUN.
 - 결정 필요: D-06 [질문: 실제 SMS 정책] [A: 사람이 확인 후 WP-12 / B: 문자 앱 연동 재설계] [권장: A, 현재 목표 유지]. D-16 [질문: 정정 문자] [A: 미구현 유지 / B: 별도 설계] [권장: A, 추가 발송 방지]. D-18 A 개발 잠정 승인·출시 전 확정 별도.
 - 사람이 할 일: 승인 후 WP-11 PR → 문서 PR 순서 검토·병합. API35 Gradle/UIAutomation·보안 잠금 해제·실기기 화면 확인. JSON 개인정보 발견 없음, 원본 미커밋 보존. 이후 병합은 모두 사람.
