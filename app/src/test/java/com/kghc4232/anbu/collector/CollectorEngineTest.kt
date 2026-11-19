@@ -10,6 +10,53 @@ import java.time.Instant
 import java.time.ZoneId
 
 class CollectorEngineTest {
+    @Test fun settingsRefreshUsesNewSleepAndThresholdWithoutLosingActivity() = runTest {
+        val store=FakeStore(); val clock=FakeClock()
+        val states=mutableListOf<CollectorState>()
+        val configured=CollectorEngine(store,clock,ZoneId.of("Asia/Seoul"),PreviewAlarmGateway(),false,{states+=it})
+        configured.start(false,true,true,true)
+        val activity=store.snapshot.lastActivityTs
+        store.snapshot=store.snapshot.copy(baseThresholdMin=540,sleepStartMin=1380,sleepEndMin=420)
+        configured.refreshSettings()
+        assertEquals(540,states.last().thresholdMinutes)
+        assertEquals(activity,states.last().lastActivity)
+        configured.stop()
+        assertEquals(activity,store.snapshot.lastActivityTs)
+    }
+    @Test fun autoResolvedGapRemainsExcludedFromLearningAndSecureScreenOffIsNotUnlock() = runTest {
+        val clock=FakeClock(); val store=FakeStore(SettingsSnapshot(lastActivityTs=clock.now-180*60_000L,sleepStartMin=0,sleepEndMin=0))
+        val engine=engine(store,clock); engine.start(false,true,true)
+        store.alertAt=clock.now-20_000
+        engine.signal(SignalType.SCREEN_ON); clock.now+=60_000; engine.signal(SignalType.SCREEN_OFF)
+        assertNull(store.confirmedAt)
+        engine.signal(SignalType.USER_PRESENT)
+        assertEquals(clock.now,store.confirmedAt)
+        assertTrue(store.gaps.single().triggeredAlert)
+    }
+    @Test fun responseActivitySurvivesLaterHeartbeatAndStopFlushes() = runTest {
+        val store=FakeStore(); val clock=FakeClock(); val engine=engine(store,clock)
+        engine.start(false,true,true)
+        clock.now += 100_000; engine.confirmedActivity(clock.now)
+        val confirmed=clock.now
+        clock.now += 100_000; engine.heartbeat(false); engine.stop()
+        assertEquals(confirmed,store.snapshot.lastActivityTs)
+    }
+    @Test fun passiveUnlockAndMovementRequireStrongPostAlertEvidence() = runTest {
+        val store=FakeStore(); val clock=FakeClock(); val engine=engine(store,clock)
+        engine.start(false,true,true,true)
+        store.alertAt=clock.now
+        engine.signal(SignalType.MOTION); engine.signal(SignalType.CHARGE_ON)
+        assertNull(store.confirmedAt)
+        engine.signal(SignalType.MOTION_WINDOW) // window starts before alert, excluded
+        assertNull(store.confirmedAt)
+        clock.now += 60_000; engine.signal(SignalType.MOTION_WINDOW)
+        assertNull(store.confirmedAt)
+        clock.now += 60_000; engine.signal(SignalType.MOTION_WINDOW)
+        assertEquals(clock.now,store.confirmedAt)
+        store.confirmedAt=null; store.alertAt=clock.now
+        engine.signal(SignalType.USER_PRESENT)
+        assertEquals(clock.now,store.confirmedAt)
+    }
     @Test fun strongMovementConfirmsWithoutStepsAndDoesNotDoubleCountCounter() = runTest {
         val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)
         engine.start(true, true, false, true)

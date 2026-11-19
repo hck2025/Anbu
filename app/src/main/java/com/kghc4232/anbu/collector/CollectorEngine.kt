@@ -153,7 +153,7 @@ class CollectorEngine(
             sleepOverlapMinutes(from, at, settings.sleepStartMin, settings.sleepEndMin, liveZone())
         if (at > from && gap >= Params.MIN_GAP_LOG_MIN) {
             store.insertGap(GapLog(startTs = from, endTs = at, gapMin = gap,
-                dayType = dayTypeOf(at, liveZone()).ordinal, triggeredAlert = store.openAlertTime() != null,
+                dayType = dayTypeOf(at, liveZone()).ordinal, triggeredAlert = alertAt != null,
                 reliable = !store.hasMonitoringGap(from, at)))
         }
         if (recordRawEvents) {
@@ -211,6 +211,19 @@ class CollectorEngine(
     suspend fun stop() {
         flush()
         state = state.copy(running = false)
+        publish(state)
+    }
+
+    suspend fun confirmedActivity(at: Long) {
+        state = state.copy(lastActivity = maxOf(state.lastActivity, at))
+        updateDeadline()
+        flush(at)
+    }
+
+    suspend fun refreshSettings() {
+        settings = store.settings()
+        state = state.copy(thresholdMinutes = computeThreshold(settings.baseThresholdMin, emptyList(), 0, state.level).minutes)
+        updateDeadline()
         publish(state)
     }
 }

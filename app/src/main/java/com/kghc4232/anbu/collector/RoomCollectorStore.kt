@@ -8,7 +8,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
-class RoomCollectorStore(private val db: AppDatabase, private val settings: SettingsRepository) : CollectorStore {
+class RoomCollectorStore(private val db: AppDatabase, private val settings: SettingsRepository,
+    private val passiveResponse: suspend (Long, Long) -> Unit) : CollectorStore {
     private val dao get() = db.activityDao()
     override suspend fun settings() = settings.settings.first()
     override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) =
@@ -22,11 +23,7 @@ class RoomCollectorStore(private val db: AppDatabase, private val settings: Sett
     override suspend fun hasMonitoringGap(start: Long, end: Long) = dao.overlapsMonitoringGap(start, end) > 0
     override suspend fun openAlertTime() = dao.openAlert()?.triggeredAt
     override suspend fun confirmPassive(expectedAlertAt: Long, at: Long) {
-        db.withTransaction {
-            val alert = dao.openAlert()
-            if (alert != null && alert.triggeredAt == expectedAlertAt)
-                dao.updateAlert(alert.copy(resolvedAt = at, resolution = 1))
-        }
+        passiveResponse(expectedAlertAt, at)
     }
     override suspend fun addSlot(slot: SlotSummary) {
         db.withTransaction {

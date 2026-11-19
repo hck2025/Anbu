@@ -20,7 +20,7 @@
     <string name="home_paused_pill">%1$s에 다시 시작해요</string>
     <string name="home_interrupted_pill">아래 스위치를 켜서 다시 시작해 주세요</string>
     <string name="home_last_activity">마지막 활동</string>
-    <string name="home_steps">오늘 걸음 수</string>
+    <string name="home_steps">오늘 이동 감지</string>
     <string name="home_unavailable">—</string>
     <string name="home_monitoring">안부 감지</string>
     <string name="home_enabled">켜짐</string>
@@ -33,16 +33,16 @@
     <string name="checkin_confirm">괜찮아요</string>
     <string name="checkin_time">%1$02d:%2$02d</string>
     <string name="checkin_wait_condition">안에 응답이 없으면</string>
-    <string name="checkin_wait_message">등록된 보호자에게 안부 확인 문자가 전송됩니다</string>
+    <string name="checkin_wait_message">등록한 보호자의 DryRun 문자 단계를 기록해요. 실제 문자는 보내지 않아요.</string>
     <string name="checkin_confirmed_title">확인되었어요</string>
     <string name="checkin_confirmed_subtitle">계속 지켜드릴게요</string>
     <string name="checkin_close">닫기</string>
-    <string name="checkin_timed_out_title">보호자에게 문자를 보냈어요</string>
-    <string name="checkin_timed_out_subtitle">응답이 없어 안부 확인 문자를 전송했어요</string>
+    <string name="checkin_timed_out_title">문자 단계 시험을 마쳤어요</string>
+    <string name="checkin_timed_out_subtitle">보호자별로 DryRun 결과를 기록했어요. 실제 문자는 보내지 않아요.</string>
     <string name="checkin_late_confirm">괜찮아요, 지금 확인할게요</string>
     <string name="checkin_contact_guardian">보호자에게 직접 연락해 안심시켜 주세요</string>
     <string name="sample_last_activity">오후 2:35</string>
-    <string name="sample_steps">3,240보</string>
+    <string name="sample_steps">이동 감지됨</string>
     <string name="sample_resume_at">오후 4:00</string>
     <string name="welcome_subtitle">온보딩 설정을 도와드려요</string>
     <string name="welcome_description">안부를 확인하려면 몇 가지 허용이 필요해요</string>
@@ -149,4 +149,12 @@
     <string name="ladder_alarm_settings">알람 설정 열기</string>
     <string name="ladder_exact">정확한 알람 허용</string>
     <string name="ladder_inexact">부정확 알람 · 지연 가능</string>
+    <string name="checkin_absent">확인할 알림이 없어요</string>
+    <string name="checkin_absent_hint">새 안부 확인 알림이 오면 이 화면에서 응답할 수 있어요.</string>
+    <string name="home_movement_seen">이동 감지됨</string>
+    <string name="home_movement_none">아직 기록 없음</string>
+    <string name="settings_loading">설정을 불러오고 있어요</string>
+    <string name="monitoring_notification_needed">감지를 켜려면 먼저 알림을 허용해 주세요. 걸음 권한은 선택이에요.</string>
+    <string name="monitoring_start_failed">감지를 시작하지 못했어요. 앱에서 다시 켜 주세요.</string>
+    <string name="sms_preparing_label">문자 발송 (준비 중)</string>
 </resources>

@@ -21,6 +21,17 @@ import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsRepositoryTest {
+    @Test fun detectionSaveIsAtomicAndInvalidInputPreservesTheStoredSettings() = runTest {
+        val store = PreferenceDataStoreFactory.create(scope = backgroundScope,
+            produceFile = { File(temporaryFolder.root,"detection.preferences_pb") })
+        val repository = SettingsRepository(store)
+        assertTrue(repository.saveDetection(540,1320,480,5) is ValidationResult.Success)
+        val saved = repository.settings.first()
+        assertEquals(540,saved.baseThresholdMin); assertEquals(1320,saved.sleepStartMin)
+        assertEquals(480,saved.sleepEndMin); assertEquals(5,saved.waitMinutes)
+        assertTrue(repository.saveDetection(360,1200,420,4) is ValidationResult.Failure)
+        assertEquals(saved,repository.settings.first())
+    }
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Test fun collectorFlushPreservesUserSettingsAndPersistsCompleteSnapshot() = runTest {
