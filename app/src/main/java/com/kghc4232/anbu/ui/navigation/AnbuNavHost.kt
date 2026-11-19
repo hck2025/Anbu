@@ -144,8 +144,8 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
                     container.ladder.check()
                 } }, { navController.navigate(AnbuRoutes.Settings) }, { navController.navigate(AnbuRoutes.Guardian) })
             }
-            composable(AnbuRoutes.CheckIn, arguments = listOf(navArgument("alertId") { type = NavType.LongType }),
-                deepLinks = listOf(navDeepLink { uriPattern = "anbu://check-in/{alertId}" })) { entry ->
+            // Manifest URI is validated once by MainActivity; the graph handles only the internal route.
+            composable(AnbuRoutes.CheckIn, arguments = listOf(navArgument("alertId") { type = NavType.LongType })) { entry ->
                 CheckInRoute(container, entry.arguments?.getLong("alertId") ?: 0, ::close)
             }
             composable(AnbuRoutes.Welcome) {

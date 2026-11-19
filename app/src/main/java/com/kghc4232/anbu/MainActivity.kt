@@ -16,8 +16,6 @@ class MainActivity : ComponentActivity() {
     private var requestedAlertId by mutableStateOf<Long?>(null)
     private fun readDeepLink(intent: Intent) {
         requestedAlertId = intent.data?.let { com.kghc4232.anbu.logic.checkInDeepLinkId(it.scheme, it.host, it.pathSegments) }
-        // This Activity handles the validated route. Do not also let NavController consume the same Intent.
-        if (intent.data != null) setIntent(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN))
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); readDeepLink(intent) }
     override fun onResume() {
