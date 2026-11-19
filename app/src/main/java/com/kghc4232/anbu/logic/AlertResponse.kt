@@ -12,6 +12,10 @@ fun responseChange(stage: Int, resolved: Boolean, lateAck: Boolean, source: Resp
 
 fun isConfirmationAction(action: String?, alertId: Long): Boolean = action == CONFIRM_ALERT_ACTION && alertId > 0
 
+fun checkInDeepLinkId(scheme: String?, host: String?, segments: List<String>): Long? =
+    if (scheme == "anbu" && host == "check-in" && segments.size == 1)
+        segments.single().toLongOrNull()?.takeIf { it > 0 } else null
+
 fun remainingSeconds(plannedSmsAt: Long, now: Long): Int =
     ((plannedSmsAt - now).coerceAtLeast(0) / 1000L + if (plannedSmsAt > now && (plannedSmsAt - now) % 1000L != 0L) 1 else 0)
         .coerceAtMost(Int.MAX_VALUE.toLong()).toInt()

@@ -113,8 +113,7 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
         @Suppress("UNCHECKED_CAST") override fun <T: ViewModel> create(modelClass: Class<T>): T = HomeViewModel(container) as T
     })
     val homeState by home.state.collectAsState()
-    val initial = remember { startDestination ?: requestedAlertId?.let(AnbuRoutes::checkIn) ?:
-        if (persisted.onboardingCompleted) AnbuRoutes.Home else AnbuRoutes.Welcome }
+    val initial = remember { startDestination ?: if (persisted.onboardingCompleted) AnbuRoutes.Home else AnbuRoutes.Welcome }
     LaunchedEffect(requestedAlertId) { requestedAlertId?.takeIf { it > 0 }?.let { navController.navigate(AnbuRoutes.checkIn(it)) { launchSingleTop = true } } }
     LaunchedEffect(homeState.openAlert?.id, persisted.onboardingCompleted) {
         if (persisted.onboardingCompleted) homeState.openAlert?.let { navController.navigate(AnbuRoutes.checkIn(it.id)) { launchSingleTop = true } }

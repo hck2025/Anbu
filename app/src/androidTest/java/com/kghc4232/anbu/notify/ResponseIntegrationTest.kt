@@ -24,6 +24,23 @@ import java.io.File
 import java.time.ZoneId
 
 class ResponseIntegrationTest {
+    @Test fun externalDeepLinkShowsThePersistedResolvedAlertWithoutGraphCrash() {
+        val app=ApplicationProvider.getApplicationContext<AnbuApplication>()
+        val dao=app.container.database.activityDao()
+        runBlocking { app.container.settings.setMonitoringEnabled(false) }
+        app.stopService(android.content.Intent(app,com.kghc4232.anbu.collector.CollectorService::class.java))
+        val now=System.currentTimeMillis()
+        val id=runBlocking { dao.insertAlert(alert(now).copy(resolvedAt=now,resolution=0)) }
+        try {
+            val open=android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("anbu://check-in/$id"))
+                .setClass(app,com.kghc4232.anbu.MainActivity::class.java)
+            ActivityScenario.launch<com.kghc4232.anbu.MainActivity>(open).use {
+                compose.onNodeWithText(app.getString(com.kghc4232.anbu.R.string.checkin_confirmed_title)).assertIsDisplayed()
+                assertEquals(0,runBlocking { dao.getAlert(id)!!.resolution })
+                assertTrue(runBlocking { dao.recipients(id).isEmpty() })
+            }
+        } finally { app.container.database.openHelper.writableDatabase.execSQL("DELETE FROM alert_log WHERE id = ?",arrayOf(id)) }
+    }
     @get:Rule val compose = createEmptyComposeRule()
     private fun alert(at:Long,stage:Int=0)=AlertLog(triggeredAt=at,gapMin=180,thresholdMin=180,thresholdSource=0,
         signalLevel=0,plannedSoundAt=at+90_000,plannedSmsAt=at+180_000,stage=stage,
@@ -57,6 +74,8 @@ class ResponseIntegrationTest {
     @Test fun immutableNotificationActionDirectlyOpensAppAndResolvesTheTarget() {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val app=ApplicationProvider.getApplicationContext<AnbuApplication>()
+        runBlocking { app.container.settings.setMonitoringEnabled(false) }
+        app.stopService(android.content.Intent(app,com.kghc4232.anbu.collector.CollectorService::class.java))
         if(Build.VERSION.SDK_INT>=33) android.os.ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand(
             "pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")).use { it.readBytes() }
         val dao=app.container.database.activityDao()

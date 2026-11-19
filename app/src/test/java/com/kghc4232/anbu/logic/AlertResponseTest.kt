@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlertResponseTest {
+    @Test fun deepLinksOnlyOpenAValidatedPositiveAlertId() {
+        assertEquals(7L,checkInDeepLinkId("anbu","check-in",listOf("7")))
+        assertNull(checkInDeepLinkId("https","check-in",listOf("7")))
+        assertNull(checkInDeepLinkId("anbu","other",listOf("7")))
+        listOf("0","-1","bad","999999999999999999999").forEach { assertNull(checkInDeepLinkId("anbu","check-in",listOf(it))) }
+        assertNull(checkInDeepLinkId("anbu","check-in",emptyList()))
+        assertNull(checkInDeepLinkId("anbu","check-in",listOf("1","2")))
+    }
     private class FakeClock(var now: Long) : Clock { override fun nowMillis() = now }
     @Test fun countdownUsesAbsoluteSmsDeadlineAndRoundsUp() {
         val clock = FakeClock(1000)
