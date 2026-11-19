@@ -26,6 +26,7 @@
     <string name="recovery_simulate_gap">공백 시나리오 (DryRun, 시험 전용)</string>
     <string name="recovery_export">복구 진단 기록 내보내기</string>
     <string name="recovery_export_filename">anbu-g1-report.json</string>
+    <string name="movement_debug_inject">합성 걷기 창 (DryRun)</string>
     <string name="ladder_debug_start">DryRun 사다리 시험 (실제 3/5/10분)</string>
     <string name="ladder_debug_fixture">시험 보호자 3명 채우기 (빈 목록만)</string>
     <string name="ladder_debug_guardian">시험 보호자 %1$d</string>

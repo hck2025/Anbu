@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.notify.LadderCoordinatorTest" tests="15" skipped="0" failures="0" errors="0" timestamp="2026-11-19T08:33:21.822Z" hostname="local" time="0.272">
+  <properties/>
+  <testcase name="lateAckStopsRetriesForTheWholeAlert" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.068"/>
+  <testcase name="forcedRescheduleAndExistingTenMinuteMinimum" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.011"/>
+  <testcase name="permissionFailureIsNotRetried" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.011"/>
+  <testcase name="restartDoesNotRepeatReservedOrCompletedRecipients" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.044"/>
+  <testcase name="blockedNotificationsSkipOnlyWithExplicitSkipPolicy" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.012"/>
+  <testcase name="storedGapMinutesExcludeTheConfiguredSleepInterval" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.016"/>
+  <testcase name="soundBoundaryDoesNotSendEarly" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.008"/>
+  <testcase name="beforeDeadlineOnlySchedulesAndDeadlineStartsQuiet" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.012"/>
+  <testcase name="exceptionIsolationAndRetriesOnlyFailedRecipients" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.019"/>
+  <testcase name="blockedNotificationsStillReachDryRunWithDefaultPolicy" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.006"/>
+  <testcase name="disabledMonitoringCancelsAndBudgetDoesNotStartAnotherAlert" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.017"/>
+  <testcase name="allFailedNoticeAndPerRecipientAttemptLimit" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.019"/>
+  <testcase name="exactPermissionFallbackSelectionHasNoTimingMagic" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.006"/>
+  <testcase name="delayedAlarmCatchesBothStagesAndPreservesPlannedTimes" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.008"/>
+  <testcase name="sleepEndRechecksActualGapBeforeStartingAndPauseHasAResumeAlarm" classname="com.kghc4232.anbu.notify.LadderCoordinatorTest" time="0.009"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

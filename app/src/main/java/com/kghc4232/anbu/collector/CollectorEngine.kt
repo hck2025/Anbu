@@ -17,6 +17,7 @@ interface CollectorStore {
     suspend fun hasMonitoringGap(start: Long, end: Long): Boolean
     suspend fun openAlertTime(): Long?
     suspend fun addSlot(slot: SlotSummary)
+    suspend fun confirmPassive(expectedAlertAt: Long, at: Long) {}
     suspend fun rawEventCount(): Int
 }
 
@@ -42,6 +43,9 @@ data class CollectorState(
     val deadline: Long = 0,
     val bufferedEvents: Int = 0,
     val storedEvents: Int = 0,
+    val motionWindows: Int = 0,
+    val significantMotions: Int = 0,
+    val stepIncreases: Int = 0,
     val failed: Boolean = false
 )
 
@@ -57,18 +61,23 @@ class CollectorEngine(
 ) {
     private lateinit var settings: SettingsSnapshot
     private var state = CollectorState()
+    private var accelerometer = false
     private var lastRaw = -1
     private var lastBoot = 0L
     private var lastFlush = 0L
+    private var passiveAlertAt: Long? = null
+    private var passiveUnits = 0
+    private var lastStepAt = 0L
     private var screenOnAt: Long? = null
     private val slots = linkedMapOf<Pair<Int, Int>, SlotSummary>()
 
-    suspend fun start(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean) {
+    suspend fun start(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean, hasAccelerometer: Boolean = false) {
         settings = store.settings()
         lastRaw = settings.lastStepRaw
         lastBoot = settings.lastBootStamp
         lastFlush = clock.nowMillis()
-        val level = detectSignalLevel(hasStep, hasMotion, lockSecure)
+        accelerometer = hasAccelerometer
+        val level = detectSignalLevel(hasStep, hasMotion, lockSecure, hasAccelerometer)
         settings = settings.copy(lockSecure = lockSecure)
         store.saveLevel(level, lockSecure)
         state = state.copy(running = true, level = level,
@@ -94,12 +103,25 @@ class CollectorEngine(
                 flush(at)
             }
             SignalType.STEP_DELTA -> {
+                val evidenceStart = lastStepAt
+                lastStepAt = at
                 val delta = stepDelta(value, lastRaw, isRebooted(bootStamp, lastBoot, Params.STEP_REBOOT_TOLERANCE_MS.toLong()))
                 lastRaw = value
                 lastBoot = bootStamp
-                if (delta > 0) activity(type, delta, at)
+                if (delta > 0) {
+                    state = state.copy(stepIncreases = state.stepIncreases + delta)
+                    if (!accelerometer) activity(type, delta * MovementPolicy.UNITS_PER_STEP, at, evidenceStart)
+                }
                 // Baselines must also survive an event-driven flush without any positive steps.
                 if (at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
+            }
+            SignalType.MOTION_WINDOW -> {
+                state = state.copy(motionWindows = state.motionWindows + 1)
+                activity(type, MovementPolicy.UNITS_PER_WINDOW, at, at - MovementPolicy.WINDOW_MS)
+            }
+            SignalType.MOTION -> {
+                state = state.copy(significantMotions = state.significantMotions + 1)
+                activity(type, value, at)
             }
             SignalType.USER_PRESENT -> activity(SignalType.UNLOCK, 0, at)
             else -> activity(type, value, at)
@@ -107,8 +129,9 @@ class CollectorEngine(
         publish(state)
     }
 
-    suspend fun updateCapabilities(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean) {
-        val level = detectSignalLevel(hasStep, hasMotion, lockSecure)
+    suspend fun updateCapabilities(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean, hasAccelerometer: Boolean = false) {
+        accelerometer = hasAccelerometer
+        val level = detectSignalLevel(hasStep, hasMotion, lockSecure, hasAccelerometer)
         settings = settings.copy(lockSecure = lockSecure)
         store.saveLevel(level, lockSecure)
         state = state.copy(level = level,
@@ -117,8 +140,14 @@ class CollectorEngine(
         publish(state)
     }
 
-    private suspend fun activity(type: SignalType, value: Int, at: Long) {
+    private suspend fun activity(type: SignalType, value: Int, at: Long, evidenceStart: Long = at) {
         if (!isActivity(type, value)) return
+        val alertAt = store.openAlertTime()
+        if (alertAt != passiveAlertAt) { passiveAlertAt = alertAt; passiveUnits = 0 }
+        if (alertAt != null && evidenceStart >= alertAt) {
+            if (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW)) passiveUnits += value
+            if (isPassiveConfirm(type, passiveUnits)) store.confirmPassive(alertAt, at)
+        }
         val from = state.lastActivity
         val gap = ((at - from) / 60_000L).toInt() -
             sleepOverlapMinutes(from, at, settings.sleepStartMin, settings.sleepEndMin, liveZone())
@@ -133,6 +162,7 @@ class CollectorEngine(
                 SignalType.MOTION -> EventType.MOTION
                 SignalType.CHARGE_ON -> EventType.CHARGE_ON
                 SignalType.CHARGE_OFF -> EventType.CHARGE_OFF
+                SignalType.MOTION_WINDOW -> EventType.MOTION
                 else -> EventType.STEP_DELTA
             }
             store.insertEvent(ActivityEvent(ts = at, type = eventType, value = value))
@@ -141,7 +171,7 @@ class CollectorEngine(
         val key = dayKey(at, liveZone()) to slotOf(at, liveZone())
         val previous = slots[key] ?: SlotSummary(key.first, key.second, dayTypeOf(at, liveZone()).ordinal, 0, 0)
         slots[key] = previous.copy(eventCount = previous.eventCount + 1,
-            stepSum = previous.stepSum + if (type == SignalType.STEP_DELTA) value else 0)
+            stepSum = previous.stepSum + if (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW)) value else 0)
         state = state.copy(lastActivity = at, bufferedEvents = state.bufferedEvents + 1)
         updateDeadline()
         if (at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)

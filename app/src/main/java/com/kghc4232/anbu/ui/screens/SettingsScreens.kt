@@ -46,7 +46,7 @@ enum class SettingsSignalLevel { FULL, BASIC, MINIMAL }
 @Composable
 fun SettingsMainScreen(
     state: SettingsUiState, onBack: () -> Unit, onGuardian: () -> Unit, onDetection: () -> Unit,
-    onPermission: () -> Unit, onBattery: () -> Unit, onPrivacy: () -> Unit, onAppInfo: () -> Unit
+    onPermission: () -> Unit, onBattery: () -> Unit, onPrivacy: () -> Unit, onAppInfo: () -> Unit, onStepPermission: () -> Unit = onPermission
 ) {
     SettingsPage(stringResource(R.string.settings_title), onBack) {
         SectionTitle(stringResource(R.string.settings_recipient))
@@ -64,7 +64,8 @@ fun SettingsMainScreen(
         SettingsRow(R.drawable.ic_sensors, stringResource(R.string.settings_accuracy), stringResource(signal), null)
         SectionTitle(stringResource(R.string.settings_permissions))
         SettingsCard {
-            PermissionRow(stringResource(R.string.welcome_steps_label), state.stepsAllowed, onPermission)
+            PermissionRow(stringResource(R.string.welcome_steps_label), state.stepsAllowed, onStepPermission)
+            Text(stringResource(R.string.onboarding_steps_information), style = MaterialTheme.typography.bodyMedium)
             PermissionRow(stringResource(R.string.welcome_notification_label), state.notificationsAllowed, onPermission)
             PermissionRow(stringResource(R.string.welcome_sms_label), state.smsAllowed, onPermission)
         }

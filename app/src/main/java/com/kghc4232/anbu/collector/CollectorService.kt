@@ -10,6 +10,8 @@ import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.BuildConfig
 import com.kghc4232.anbu.logic.SignalType
 import com.kghc4232.anbu.logic.RecoveryTrigger
+import com.kghc4232.anbu.logic.MovementSample
+import com.kghc4232.anbu.logic.walkingLikeWindow
 import com.kghc4232.anbu.recovery.RecoveryWorkScheduler
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
@@ -20,6 +22,7 @@ class CollectorService : Service() {
     private val container get() = (application as AnbuApplication).container
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val signals = Channel<Signal>(Channel.UNLIMITED)
+    private lateinit var movement: AndroidMovementReader
     private lateinit var steps: StepReader
     private var started = false
     private var explicitlyStopped = false
@@ -52,6 +55,7 @@ class CollectorService : Service() {
             container.alive.beginStart()
             val reader = AndroidStepReader(this)
             steps = reader
+            movement = AndroidMovementReader(this, container.clock)
             val engine = CollectorEngine(container.collectorStore, container.clock, ZoneId.systemDefault(),
                 container.alarms, BuildConfig.DEBUG, container::publish, { ZoneId.systemDefault() })
             scope.launch {
@@ -62,14 +66,15 @@ class CollectorService : Service() {
                     container.monitoringMutex.withLock {
                         val lockSecure = getSystemService(KeyguardManager::class.java).isDeviceSecure
                         val available = reader.capabilities()
-                        engine.start(available.steps, available.motion, lockSecure)
+                        engine.start(available.steps, available.motion, lockSecure, movement.available)
                         initialized = true
                         container.collectorHeartbeat = engine::heartbeat
                         if (!destroyed) {
                             container.alive.started(container.clock.nowMillis())
                             val actual = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) },
                                 onMotion = { enqueue(SignalType.MOTION) })
-                            engine.updateCapabilities(actual.steps, actual.motion, lockSecure)
+                            val acceleration = movement.start { walking -> if (walking) enqueue(SignalType.MOTION_WINDOW) }
+                            engine.updateCapabilities(actual.steps, actual.motion, lockSecure, acceleration)
                             val filter = IntentFilter().apply {
                                 addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
                                 addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_POWER_CONNECTED)
@@ -110,6 +115,12 @@ class CollectorService : Service() {
             }
         }
         if (BuildConfig.DEBUG) when (intent?.action) {
+            ACTION_TEST_WINDOW -> {
+                val now = container.clock.nowMillis()
+                val samples = List(200) { i -> MovementSample(now - 8_000 + i * 40,
+                    9.81 + kotlin.math.sin(2 * Math.PI * 1.5 * i / 25)) }
+                if (walkingLikeWindow(samples)) enqueue(SignalType.MOTION_WINDOW)
+            }
             ACTION_TEST_ACTIVITY -> enqueue(SignalType.MOTION)
             ACTION_FLUSH -> signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_FLUSH))
         }
@@ -126,6 +137,7 @@ class CollectorService : Service() {
         if (started) container.alive.beginStop() else { container.alive.stopped(); scope.cancel() }
         if (receiverRegistered) unregisterReceiver(receiver)
         if (::steps.isInitialized) steps.stop()
+        if (::movement.isInitialized) movement.stop()
         // Drain already received signals and flush without blocking the main thread.
         signals.close()
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -134,6 +146,7 @@ class CollectorService : Service() {
 
     private data class Signal(val type: SignalType, val value: Int, val boot: Long, val at: Long, val action: String? = null)
     companion object {
+        const val ACTION_TEST_WINDOW = "com.kghc4232.anbu.collector.TEST_WINDOW"
         const val ACTION_STOP = "com.kghc4232.anbu.collector.STOP"
         const val ACTION_TEST_ACTIVITY = "com.kghc4232.anbu.collector.TEST_ACTIVITY"
         const val ACTION_FLUSH = "com.kghc4232.anbu.collector.FLUSH"

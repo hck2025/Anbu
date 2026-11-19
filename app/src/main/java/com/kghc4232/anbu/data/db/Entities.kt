@@ -20,7 +20,7 @@ object EventType {
 @Entity(tableName = "slot_summary", primaryKeys = ["dayKey", "slot"])
 data class SlotSummary(
     val dayKey: Int, val slot: Int, val dayType: Int,   // dayType 0=평일, 1=주말
-    val eventCount: Int, val stepSum: Int
+    val eventCount: Int, val stepSum: Int // D-22: strong movement units, column name retained
 )
 
 // 활동 사이의 쉬는 구간 (수면 겹침을 뺀 길이). 학습의 핵심 데이터. 56일 보관
@@ -39,7 +39,7 @@ data class MonitoringGap(
     val startTs: Long,          // 마지막 하트비트
     val endTs: Long,            // 복구 시각
     val reason: Int,            // 0=프로세스 종료 추정, 1=재부팅, 2=권한 철회, 3=시계 변경, 4=알 수 없음
-    val stepEvidence: Int,      // 공백 중 걸음 증가량 (센서 없으면 -1)
+    val stepEvidence: Int, // D-22: movement units; only permitted counter can backfill a dead interval.      // 공백 중 걸음 증가량 (센서 없으면 -1)
     val recoveredAs: Int        // 0=활동 없음 증거로 시계 유지, 1=활동 증거로 시계 리셋, 2=증거 없음으로 시계 리셋
 )
 

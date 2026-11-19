@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.logic.AuxiliaryRulesTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-19T08:33:21.679Z" hostname="local" time="0.014">
+  <properties/>
+  <testcase name="ut11_weeklyDecayStopsAtZero" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.001"/>
+  <testcase name="activitySignalRulesExcludeScreenEventsAndNonPositiveSteps" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.0"/>
+  <testcase name="ut11_feedbackIncrementsAndCapsAtNinety" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.002"/>
+  <testcase name="blockedNotificationPolicyHasSingleDefault" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.003"/>
+  <testcase name="passiveConfirmUsesCumulativeStepsAndOnlyUnlockOtherwise" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.002"/>
+  <testcase name="slotsChangeAtThirtyMinuteBoundaries" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.001"/>
+  <testcase name="dayKeyUsesLocalEpochDayAndMidnightChangesSlot" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.001"/>
+  <testcase name="onlySaturdayAndSundayAreWeekend" classname="com.kghc4232.anbu.logic.AuxiliaryRulesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
