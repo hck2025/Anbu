@@ -25,7 +25,7 @@
     <string name="home_monitoring">안부 감지</string>
     <string name="home_enabled">켜짐</string>
     <string name="home_disabled">꺼짐</string>
-    <string name="home_caption_normal">움직임이 오래 없으면 먼저 본인에게 확인하고, 응답이 없을 때만 보호자에게 문자를 보내요.</string>
+    <string name="home_caption_normal">움직임이 오래 없으면 먼저 본인에게 확인해요. 현재는 DryRun으로만 기록하고 실제 문자는 보내지 않아요.</string>
     <string name="home_caption_off">감지를 꺼 두면 안부 확인 알림도, 보호자 문자도 가지 않아요.</string>
     <string name="home_caption_privacy">모든 정보는 이 휴대폰 안에서만 처리돼요.</string>
     <string name="checkin_waiting_title">괜찮으신가요?</string>
