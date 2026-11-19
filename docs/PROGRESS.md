@@ -1,11 +1,11 @@
 # PROGRESS.md — 안부지킴이
 
 ## 최신 DIGEST (2026-11-19 19:20 KST)
-- 완료: #24 MERGED(기준선 JVM94/API35 IT10·CI PASSED), #25 유지·#26 CLOSED. G-1/G-1b/G-2 사용자 판정 통과. WP-11 로컬 구현 및 문서 정리 완료. JVM111·lint·두 APK PASSED, API35 직접 계측13 PASSED.
-- 진행 중/막힘: WP-11 Draft·문서 PR은 push·생성 승인 대기. connectedDebugAndroidTest FAILED(3회 한도), 직접 runner 통과와 구분. API37은 사용자 요청 NOT_RUN.
+- 완료: #24 MERGED(기준선 JVM94/API35 IT10·CI PASSED), #25 유지·#26 CLOSED. G-1/G-1b/G-2 사용자 판정 통과. WP-11 #27 Draft 생성. JVM111·lint·두 APK PASSED, API35 직접 계측13 PASSED.
+- 진행 중/막힘: 문서 PR은 사용자 승인 후 게시 중. connectedDebugAndroidTest FAILED(3회 한도), #27 “알려진 문제”에 후보·직접 runner 우회 결과 기록. API37은 사용자 요청 NOT_RUN.
 - 결정 필요: D-06 [질문: 실제 SMS 정책] [A: 사람이 확인 후 WP-12 / B: 문자 앱 연동 재설계] [권장: A, 현재 목표 유지]. D-16 [질문: 정정 문자] [A: 미구현 유지 / B: 별도 설계] [권장: A, 추가 발송 방지]. D-18 A 개발 잠정 승인·출시 전 확정 별도.
-- 사람이 할 일: 승인 후 WP-11 PR → 문서 PR 순서 검토·병합. API35 Gradle/UIAutomation·보안 잠금 해제·실기기 화면 확인. JSON 개인정보 발견 없음, 원본 미커밋 보존. 이후 병합은 모두 사람.
-- 다음 작업: 두 PR 일괄 승인 후 push·생성. WP-12는 D-06 해소와 별도 착수 지시 전까지 보류.
+- 사람이 할 일: #27 → 문서 PR 순서 검토·병합. API35 Gradle/UIAutomation·보안 잠금 해제·실기기 화면 확인. JSON 개인정보 발견 없음, 원본 미커밋 보존. 모든 병합은 사람.
+- 다음 작업: 문서 PR 생성·CI 결과 반영을 추가 질문 없이 마친다. WP-12는 D-06 해소와 별도 착수 지시 전까지 보류.
 
 ## 현재 상태·열린 PR
 | 항목 | 상태 | 근거 |
@@ -16,8 +16,8 @@
 | WP-10 | 완료 | #25 MERGED, 298b436 |
 | CR-01 | 완료 | #24 MERGED, main 0c62085 |
 | revert #26 | CLOSED·미병합 | 승인 코멘트로 닫음, 브랜치 보존 |
-| WP-11 | 로컬 완료·Draft 예정 | codex/11-actions-autoconfirm, main 0c62085 기준 |
-| 현장 결과·지침 | 로컬 완료·PR 예정 | codex/docs-field-results, main 0c62085 기준 |
+| WP-11 | [#27 Draft OPEN](https://github.com/hck2025/Anbu/pull/27) | codex/11-actions-autoconfirm, main 0c62085 기준 |
+| 현장 결과·지침 | 승인 완료·PR 게시 중 | codex/docs-field-results, main 0c62085 기준 |
 | WP-12 | 미착수 | D-06 해소 필요, 실제 SMS 금지 |
 
 ## 게이트·현장 결과 (2026-11-19)
@@ -66,7 +66,7 @@
 | connectedDebugAndroidTest | FAILED | 0건/11건 실패1, 3회 후 중지 |
 | API35 직접 runner | PASSED | 13개·실패0, 원문+변환 XML |
 | API37 | NOT_RUN | 오류로 사용자 제외 요청 |
-| 새 PR CI | NOT_RUN | push·생성 승인 전 |
+| 새 PR CI | NOT_RUN | #27 생성 직후, 완료 결과 확인 전 |
 | 권한·DB·logic | PASSED | 권한9 동일, Room2/JSON 무변경·Android import 없음 |
 | API35 실화면·저장 | PASSED | 알림 액션·딥링크·D07 비보안·재시작 복원 |
 | 실기기 추가 확인 | MANUAL_REQUIRED | 화면 비교·보안 잠금 경로 |
@@ -75,7 +75,7 @@
 테스트0개·설치 실패·XML0건은 통과로 쓰지 않는다.
 최종 AVD는 감지OFF·서비스0·활성 알람0, 합성 QA 설정은 보존했다.
 실기기 현장 판정과 API35 AVD의 합성 시험은 별도 근거다.
-WP-11은 Gradle 기기 경로 한계 때문에 Draft로 제안한다.
+WP-11 #27은 Gradle 기기 경로 한계 때문에 Draft로 유지한다. 코드·설정은 추가 변경하지 않는다.
 
 
 ## 승인·고정 경계
@@ -101,8 +101,8 @@ WP-11은 Gradle 기기 경로 한계 때문에 Draft로 제안한다.
 - [가정] 버튼 응답은 활동 시각으로 저장하고 Collector 버퍼와 동기화한다. 값·대기·자동 확인 규칙 변경 없음.
 
 ## 다음 작업·사람이 할 일
-1. 로컬 PR 두 개를 한 번에 승인받은 뒤 push·생성. WP-11은 Draft, 문서는 선행 WP-11 번호를 본문에 명시.
-2. 병합 순서: WP-11 PR → 문서 PR. #24 이후 병합은 모두 사람이며 자동 병합하지 않는다.
+1. 두 PR 일괄 승인 완료, WP-11 #27 Draft 생성. 문서는 선행 PR #27을 본문에 명시해 게시한다.
+2. 병합 순서: #27 → 문서 PR. 모든 병합은 사람이며 자동 병합하지 않는다.
 3. API35 Gradle/UIAutomation 환경·실기기 화면 비교·보안 잠금 해제 경로 확인. API37은 이번 세션 재시도하지 않는다.
 4. 원본 JSON 개인정보 발견 없음·미커밋 보존, 보고서만 PR 포함. 기기/빌드/측정 방법·재부팅 상세는 미입력 유지.
 5. D-06·D-16은 사람 결정. WP-12는 시작하지 않는다.
