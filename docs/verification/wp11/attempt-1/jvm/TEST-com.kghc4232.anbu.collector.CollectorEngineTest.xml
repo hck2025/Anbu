@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.collector.CollectorEngineTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-11-19T09:05:04.741Z" hostname="local" time="0.357">
+  <properties/>
+  <testcase name="workerHeartbeatFlushesBufferAndAdoptsClockRecoveryBeforeSaving" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.309"/>
+  <testcase name="flushRetainsSlotBoundariesAndReleaseDisablesRawEvents" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.003"/>
+  <testcase name="firstCounterSampleIsNotActivityAndFiveMinuteFlushIsEventDriven" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.004"/>
+  <testcase name="strongMovementConfirmsWithoutStepsAndDoesNotDoubleCountCounter" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.005"/>
+  <testcase name="screenOnAloneAndShortScreenSessionsDoNotCount" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.011"/>
+  <testcase name="passiveUnlockAndMovementRequireStrongPostAlertEvidence" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.004"/>
+  <testcase name="gapReliabilityAndTriggeredAlertArePreserved" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.006"/>
+  <testcase name="alertTriggeredScreenDoesNotBecomeAnUnlock" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.004"/>
+  <testcase name="rebootedCounterUsesPureDeltaAndPersistsBaseline" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.005"/>
+  <testcase name="responseActivitySurvivesLaterHeartbeatAndStopFlushes" classname="com.kghc4232.anbu.collector.CollectorEngineTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

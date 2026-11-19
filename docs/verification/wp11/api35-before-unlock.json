@@ -1,0 +1,1 @@
+﻿{"deviceNow": 1795081763000, "alerts": [{"id": 1, "triggeredAt": 1795081763234, "stage": 0, "plannedSoundAt": 1795081913234, "soundAt": null, "plannedSmsAt": 1795082063234, "smsSentAt": null, "smsResult": null, "resolvedAt": null, "resolution": null, "lateAckAt": null}], "recipients": [], "feedback": [], "activeAlarms": ["anbu.alarm.32", "anbu.alarm.33", "anbu.alarm.31"]}
