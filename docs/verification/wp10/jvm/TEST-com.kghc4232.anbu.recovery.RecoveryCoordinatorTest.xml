@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" tests="9" skipped="0" failures="0" errors="0" timestamp="2026-11-18T08:13:18.628Z" hostname="local" time="0.046">
+  <properties/>
+  <testcase name="missingSensorOrNonFullLevelResetsWithoutEvidence" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.021"/>
+  <testcase name="noticeIsDailyAndDeniedPermissionDoesNotConsumeQuota" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.003"/>
+  <testcase name="delayedDozeWorkerWithLiveServiceDoesNotInventGapAndFlushes" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.003"/>
+  <testcase name="zeroStepsKeepActivityWhileThirtyStepsReset" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.003"/>
+  <testcase name="disabledAndTransitionDoNotRecoverOrNotify" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.003"/>
+  <testcase name="firstServiceStartCreatesBaselineAndNormalStopPreventsLiveShortcut" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.003"/>
+  <testcase name="rebootIsRecognizedEvenWhenPeriodicWorkerWinsRace" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.003"/>
+  <testcase name="backwardClockRecordsReasonThreeAndSynchronizesLiveEngine" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.002"/>
+  <testcase name="deadWorkerPreservesObservationUntilGapThreshold" classname="com.kghc4232.anbu.recovery.RecoveryCoordinatorTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

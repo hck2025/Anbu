@@ -1,5 +1,7 @@
 package com.kghc4232.anbu
 
+import com.kghc4232.anbu.notify.*
+import java.time.ZoneId
 import android.app.Application
 import android.content.Context
 import com.kghc4232.anbu.collector.*
@@ -12,6 +14,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 
 class AnbuApplication : Application() {
     val container by lazy { AppContainer(this) }
@@ -31,6 +34,31 @@ class AppContainer(context: Context) {
     val recovery = RecoveryCoordinator(recoveryStore, AndroidRecoveryStepReader(context), QuietRecoveryNotice(context),
         clock, { clock.nowMillis() - SystemClock.elapsedRealtime() }, alive, monitoringMutex,
         { recovered -> collectorHeartbeat?.invoke(recovered) })
+    val smsGateway: SmsGateway = DryRunSmsGateway()
+    val alarms: AndroidLadderAlarms by lazy { AndroidLadderAlarms(context) { at, activity ->
+        recoveryScope.launch { if (at == alarms.previewAt) ladder.scheduleFromActivity(at, activity) }
+    } }
+    val ladder: LadderCoordinator by lazy { LadderCoordinator(RoomLadderStore(database, settings), alarms,
+        AndroidLadderNotifications(context), smsGateway, clock, { ZoneId.systemDefault() }, monitoringMutex,
+        { context.getString(R.string.ladder_dry_message) }, BuildConfig.DEBUG) }
+    init {
+        // Event driven settings changes only; startup recovery remains the service/visible/worker responsibility.
+        recoveryScope.launch {
+            var previous: com.kghc4232.anbu.data.settings.SettingsSnapshot? = null
+            settings.settings.collect { next ->
+                val old = previous
+                previous = next
+                if (old != null && (old.baseThresholdMin != next.baseThresholdMin ||
+                    old.sleepStartMin != next.sleepStartMin || old.sleepEndMin != next.sleepEndMin ||
+                    old.pausedUntilTs != next.pausedUntilTs || old.alarmMode != next.alarmMode ||
+                    (old.monitoringEnabled && !next.monitoringEnabled))) {
+                    try { ladder.check(forceReschedule = true) }
+                    catch (cancelled: CancellationException) { throw cancelled }
+                    catch (_: Exception) { /* Persisted state is reconciled by the safety-net worker. */ }
+                }
+            }
+        }
+    }
     private val mutableCollectorState = MutableStateFlow(CollectorState())
     val collectorState = mutableCollectorState.asStateFlow()
     fun publish(state: CollectorState) { mutableCollectorState.value = state }

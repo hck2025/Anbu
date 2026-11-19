@@ -53,7 +53,7 @@ class CollectorService : Service() {
             val reader = AndroidStepReader(this)
             steps = reader
             val engine = CollectorEngine(container.collectorStore, container.clock, ZoneId.systemDefault(),
-                PreviewAlarmGateway(), BuildConfig.DEBUG, container::publish)
+                container.alarms, BuildConfig.DEBUG, container::publish, { ZoneId.systemDefault() })
             scope.launch {
                 var initialized = false
                 try {
@@ -80,6 +80,7 @@ class CollectorService : Service() {
                         }
                     }
                     RecoveryWorkScheduler.ensure(this@CollectorService)
+                    container.ladder.check(forceReschedule = true)
                     for (signal in signals) {
                         container.monitoringMutex.withLock {
                             when (signal.action) {
@@ -96,6 +97,7 @@ class CollectorService : Service() {
                         }
                         container.alive.stopped()
                     }
+                    container.ladder.check()
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

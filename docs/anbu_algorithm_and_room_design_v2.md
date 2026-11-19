@@ -14,6 +14,7 @@
 
 | 버전 | 변경 |
 |---|---|
+| WP-10 (2026-11-18) | 사용자 승인 D-03/D-04/D-18 개발 정책 및 D-23/D-15 DB v2 첫 기록 반영. 대기·판정·자동 확인 값 유지. |
 | CR-01/02 (2026-11-16) | 사용자 승인 D-22 이동 증거·선택 걸음, D-23 보호자 3명. G-1 조건부 통과, G-1b 후 G-2. |
 | v1 | 최초 설계: 고정 임계값 + 개인 적응형 임계값, 단계적 알림 |
 | v2 | 저사양·구형 폰 대응: 모니터링 공백(`monitoring_gap`), 신호 등급(FULL/BASIC/MINIMAL), 마감 시각 알람, 알림 단계의 절대 시각 + 따라잡기, 대기 시간 3/5/10분 |
@@ -193,7 +194,7 @@ data class AlertLog(
     val stage: Int,                     // 0=무음, 1=소리, 2=SMS 단계
     val soundAt: Long? = null,          // 실제 소리 단계 실행 시각 (지연 측정용)
     val smsSentAt: Long? = null,        // 실제 SMS 발송 요청 시각 (지연 측정용)
-    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한없음 3=요청됨(결과 대기)
+    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한없음 3=요청됨(결과 대기) 4=DryRun
     val smsAttempts: Int = 0,           // [신규] SMS 발송 시도 횟수
     val resolvedAt: Long? = null,
     val resolution: Int? = null,        // 0=버튼, 1=자동확인, 2=시간초과(SMS), 3=일시정지/해제, 4=알림 차단으로 건너뜀(SKIP_AND_WARN)
@@ -212,11 +213,13 @@ data class PersonalThreshold(
 ### 3-1a. D-23 수신자별 결과 제안 (첫 기록 WP에서 도입)
 
 `alert_recipient`: (alertId Long, ordinal Int) 복합 PK, name/phone 스냅샷,
-result Int(0 성공,1 실패,2 권한없음,3 요청,4 DryRun), attempts Int, sentAt/ retryAt Long?.
+result Int?(미시도 null, 0 성공,1 실패,2 권한없음,3 요청,4 DryRun), attempts Int, sentAt/ retryAt Long?.
 alert_log FK CASCADE, alertId 인덱스. 번호는 로컬 DB만, 로그·다른 수신자 문구에 포함 금지.
 문자 단계 진입 시 보호자 목록 스냅샷을 한 번 저장하고 수신자별 결과·시도 횟수 기록.
 WP-10에서 첫 기록 시 D-15 범위 DB v2 도입 승인(스키마 JSON·IT 갱신). CR-02는 DataStore만.
 alert_log.smsResult/smsAttempts는 호환 집계, 진실값은 recipient 행. lateAck는 알림 단위.
+WP-10은 v2 JSON·FK/중복 스냅샷/재시도 IT를 포함한다. D-15 destructive migration으로 기존 알림 등 DB 이력이 초기화될 수 있고 DataStore 설정은 유지된다.
+전송 직전 요청됨·시도 횟수를 먼저 저장한다. 중단 후 요청됨 결과는 불명 상태로 보존하며 완료/요청 수신자를 자동 재전송하지 않는다.
 
 ### 3-2. DAO 핵심 쿼리
 
@@ -476,7 +479,8 @@ rescheduleDeadline(now):
     lastScheduledDeadlineTs = deadline
 
 scheduleDeadline(at):
-    if canScheduleExactAlarms: setExactAndAllowWhileIdle(at, DEADLINE_INTENT)
+    if canScheduleExactAlarms and alarmMode == ALARM_CLOCK: setAlarmClock(at, showIntent)
+    else if canScheduleExactAlarms: setExactAndAllowWhileIdle(at, DEADLINE_INTENT)
     else:                      setAndAllowWhileIdle(at, DEADLINE_INTENT)    // 지연 가능. 사용한 방식을 로그와 설정 화면에 표시
 
 maybeRescheduleDeadline(now):                               // 활동 이벤트마다 호출
@@ -498,6 +502,7 @@ onDeadline(now):                                            // 마감 알람 수
 - 임계값이 바뀌는 때(설정 변경, 주간 재계산, 일시정지 해제)와 **재부팅 직후**에도 `rescheduleDeadline()`을 호출합니다. 알람은 재부팅하면 사라집니다.
 - WorkManager 15분 주기 작업은 **안전망**으로만 둡니다. 실행되면 `recoverIfNeeded(WORKER)`, `reconcileOpenAlerts`, 마감 알람 존재 여부 확인, 서비스 생존 확인을 합니다.
 - 정확한 알람 권한 처리는 D-03을 따릅니다.
+- 2026-11-18 사용자 지시로 마감도 D-04 `setAlarmClock` 우선. D-03 미허용은 한 정책 객체에서 안내+부정확 알람 폴백, `USE_EXACT_ALARM`은 추가하지 않는다. 제한된 computeDeadline 반복 때문에 일찍 수신해도 실제 수면 제외 gap을 다시 확인해 남은 시간을 재예약하며 임계값을 바꾸지 않는다.
 
 ### 5-5. 알림 단계: 절대 시각 + 따라잡기 [v2.1 변경: 알림 차단 정책, SMS 재시도]
 
@@ -560,6 +565,7 @@ retrySms(alertId, now):
 - 알람을 **상대 타이머가 아니라 저장된 절대 시각**으로 관리하므로, 알람이 늦거나 재부팅이 끼어도 단계가 순서대로 복구됩니다.
 - SMS가 예정보다 크게 늦어도 **안전을 위해 그대로 보냅니다.** 지연은 `smsSentAt - plannedSmsAt`으로 기록해 베타 지표에 씁니다.
 - 알림 소리/중요도 채널 설정은 생성 후 앱이 바꿀 수 없으므로 출시 전에 확정합니다(D-18).
+- WP-10 개발 잠정(D-18): LOW 무음/DEFAULT 시스템 기본 알림음, 둘 다 진동 없음. 채널 정책 한 곳, 앱 직접 재생·음량 변경 없음. allowWhileIdle 9분 제약으로 지연돼도 절대 계획·reconcile·실제 시각을 보존한다. 응답 액션·자동 확인·CheckIn 연결은 WP-11에서 한다.
 
 ### 5-6. 응답과 학습
 

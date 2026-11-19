@@ -1,0 +1,33 @@
+﻿
+      RTC_WAKEUP #3: Alarm{61b399c type 0 origWhen 1794989869589 whenElapsed 174148 com.kghc4232.anbu}
+>       tag=*walarm*:anbu.alarm.33
+        type=RTC_WAKEUP origWhen=2026-11-18 17:17:49.589 window=0 exactAllowReason=permission repeatInterval=0 count=0 
+flags=0x3
+        policyWhenElapsed: requester=+41s770ms app_standby=-48s161ms device_idle=-- battery_saver=--
+        whenElapsed=+41s770ms maxWhenElapsed=+41s770ms
+        Alarm clock:
+          triggerTime=2026-11-18 17:17:49.589
+    Next wake from idle: Alarm{61b399c type 0 origWhen 1794989869589 whenElapsed 174148 com.kghc4232.anbu}
+>     tag=*walarm*:anbu.alarm.33
+      type=RTC_WAKEUP origWhen=2026-11-18 17:17:49.589 window=0 exactAllowReason=permission repeatInterval=0 count=0 
+flags=0x3
+      policyWhenElapsed: requester=+41s770ms app_standby=-48s161ms device_idle=-- battery_saver=--
+      whenElapsed=+41s770ms maxWhenElapsed=+41s770ms
+      Alarm clock:
+        triggerTime=2026-11-18 17:17:49.589
+      +78ms running, 1 wakeups, 1 alarms: u0a236:com.kghc4232.anbu
+>       *walarm*:anbu.alarm.32
+      +65ms running, 0 wakeups, 1 alarms: u0a215:com.google.android.gms
+        *alarm*:com.google.android.gms.auth.authzen.cryptauth.DEVICE_STATE_CHECK_DELAY_COMPLETE
+      +51ms running, 1 wakeups, 1 alarms: 1000:android
+        *walarm*:WriteBufferAlarm
+    
+      +78ms 1 wakes 1 alarms, last -48s229ms:
+>       *walarm*:anbu.alarm.32
+    
+    Alarm manager stats:
+      REORDER_ALARMS_FOR_STANDBY: count=27, total=4.3ms, avg=0.160ms, max calls/s=4 max dur/s=2.1ms max time=1.1ms
+      HAS_SCHEDULE_EXACT_ALARM: count=15, total=1.2ms, avg=0.080ms, max calls/s=8 max dur/s=0.4ms max time=0.4ms
+
+
+
