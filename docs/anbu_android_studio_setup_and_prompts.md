@@ -304,7 +304,7 @@ person, policy, touch_app, payments, smartphone, battery_alert, error
 
 ### WP-10 마감 알람 · 알림 단계 (DryRun)
 - **참조**: v2.1 §5-4, §5-5, §5-6, §5-11.
-- **범위**: 마감 시각 알람(`computeDeadline` 기반 **절대 시각**, 폴링 금지), 단계 사다리(1단계 조용한 알림 → 소리 알림 → SMS 단계), 매 알람 수신 시 `reconcile`로 놓친 단계 따라잡기, `NotificationGateway` 구현, `SmsGateway` 인터페이스 + **`DryRunSmsGateway`(기본, 로그/DB에만 기록)**, 알림 차단 시 `NOTIFICATION_BLOCKED_POLICY`(D-05 잠정 SEND_SMS_AFTER_WAIT) 적용, 알람 방식 `setAlarmClock` 우선(D-04) 및 `SCHEDULE_EXACT_ALARM` 미허용 시 폴백 정책, `PendingIntent` `FLAG_IMMUTABLE`, 알림 채널 정의(D-18 미결: 소리 설정은 기본값으로 두고 질문).
+- **범위**: 마감 시각 알람(`computeDeadline` 기반 **절대 시각**, 폴링 금지), 단계 사다리(1단계 조용한 알림 → 소리 알림 → SMS 단계), 매 알람 수신 시 `reconcile`로 놓친 단계 따라잡기, `NotificationGateway` 구현, `SmsGateway` 인터페이스 + **`DryRunSmsGateway`(기본, 로그/DB에만 기록)**, 알림 차단 시 `NOTIFICATION_BLOCKED_POLICY`(D-05 잠정 SEND_SMS_AFTER_WAIT) 적용, 알람 방식 `setAlarmClock` 우선(D-04) 및 `SCHEDULE_EXACT_ALARM` 미허용 시 폴백 정책, `PendingIntent` `FLAG_IMMUTABLE`, 알림 채널 정의(D-18 A 승인: LOW 무음/DEFAULT 시스템 기본 알림음·진동 없음 2채널 개발 잠정, 출시 전 최종 확정).
 - **승인 권한**: `SCHEDULE_EXACT_ALARM` (D-03; `USE_EXACT_ALARM`은 승인 전 추가 금지).
 - **하지 말 것**: 실제 SMS, trampoline, full-screen intent, 폴링 타이머.
 - **자동 검증**: `reconcile`·사다리 단위 테스트, 빌드·lint.
@@ -313,7 +313,7 @@ person, policy, touch_app, payments, smartphone, battery_alert, error
 
 ### WP-11 알림 액션 · 자동 확인 · CheckIn 연결
 - **참조**: v2.1 §5-1(passive confirm), §5-6.
-- **범위**: 알림의 "괜찮아요" 액션 처리(trampoline 없이 앱이 직접), 자동 확인(UNLOCK 또는 걸음 ≥20, D-07 규칙 적용·`KeyguardManager.isDeviceSecure` 반영), `resolve` 및 `onLateAck`(SMS 이후 응답 기록), CheckIn 화면 ViewModel/딥링크 연결(`remainingSeconds`는 `plannedSmsAt` 기준 계산), 홈 화면 ViewModel 연결(`HomeUiState` 실데이터), 설정·온보딩 화면의 저장·권한 요청 연결.
+- **범위**: 알림의 "괜찮아요" 액션은 불변 PendingIntent로 비공개 Activity를 직접 연다. 자동 확인은 UNLOCK 또는 이동 단위≥20(D-22), 단발 motion·충전 제외, D-07·`KeyguardManager.isDeviceSecure` 반영. resolve/중복 방지·stage2 이후 lateAck(학습·정정 문자 없음), CheckIn ViewModel/딥링크(`plannedSmsAt` 기준 remainingSeconds), Home ViewModel 실데이터, 설정·온보딩 저장(DataStore, 보호자 최대3)과 알림/선택 걸음 권한 요청을 연결한다. 실제 SMS가 없다는 안내를 유지한다.
 - **하지 말 것**: 실제 SMS, 스키마 변경.
 - **MANUAL_REQUIRED**: 알림에서 응답, 잠금 해제 자동 확인, 응답 후 SMS 미발송(DryRun 로그), 실기기 화면 비교.
 - **결정 ID**: D-07, D-16(미결: 정정 문자는 구현하지 않음).
@@ -350,6 +350,14 @@ person, policy, touch_app, payments, smartphone, battery_alert, error
 - WP-09: 공백 소급은 허용된 걸음만, 없으면 증거 없음 시간 기준 리셋. 실시간 창을 과거 증거로 쓰지 않음.
 - WP-10: G-1 조건부 통과로 구현 허용. D-18 개발 잠정 2채널 정책 객체, 출시 전 확정. 모든 수신자 DryRun 개별 결과/재시도; 첫 결과 저장 시 D-23 DB v2 허용. 정확 알람 권한만 추가 승인. 부팅/시간변경 재예약.
 - WP-11: 이동 단위20 강한 증거로 자동 확인, 단발 motion·충전 등 제외. 3/5/10 값 유지.
+- WP-11 보수적 방침: D-06 전 SMS 권한 단계·요청은 생략하고 준비 중으로 안내한다. 온보딩은 기기별 선택 걸음/알림 단계+필수 보호자 등록을 실제 개수로 표시한다. 알림 거부 상태에서는 홈 감지 켜기를 막고 안내하며, 걸음 거부는 사용을 막지 않는다. 저장·권한 변경은 실행 중 서비스에도 반영한다.
 - WP-12: D-06 해소 후 수신자별 실제 전송, 실패만 재시도·일부/전원 실패 구분. debug는 DryRun 유지.
 - CR-02/01은 main 기준, 겹치는 미병합 구현 PR은 선행 브랜치에 쌓고 본문에 선행 번호 기록.
 - WP-10은 문서 PR 위에서 시작, 문서 → CR-02 → CR-01 → WP-10 병합 순서. 문서 병합 후 WP-10 rebase는 사람 요청.
+
+## 2026-11-19 현장 결과와 현재 게이트
+
+G-1/G-1b/G-2 **통과(사용자 판정)**, WP-11 진행 허용. [현장 결과](verification/FIELD_TEST_2026-11-19.md)에 JSON 근거·미입력을 구분했다. 이전의 조건부 게이트 표기보다 이번 사용자 판정이 우선한다.
+D-18 A의 개발 2채널을 잠정 유지하고 출시 전 최종 확정은 별도다. MovementPolicy 초안·정확도·가방 오탐은 미검증 유지, 밤샘 정시성·Doze 후 따라잡기는 JSON 근거 없음.
+#25 유지, #26 CLOSED, #24를 main에 통합·검증 후 일회 승인 병합했다. 이후 병합은 사람, 이번 PR 순서는 WP-11 → 문서다. WP-12는 D-06 해소 전 시작하지 않는다.
+구현 PR은 코드/자기 verification만, PROGRESS·공유 문서는 세션당 문서 PR 하나에서 갱신한다. 자율 실행·마지막 한 번의 push/PR 승인은 DEV_PLAYBOOK §12~14를 따른다.

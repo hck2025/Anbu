@@ -14,6 +14,7 @@
 
 | 버전 | 변경 |
 |---|---|
+| WP-11·현장 판정 (2026-11-19) | 사용자 G-1/G-1b/G-2 통과·D-18 A 잠정 유지 승인. 이동 단위 자동 확인·직접 알림 응답·lateAck·실제 화면 저장 연결. 수치 변경 없음. |
 | WP-10 (2026-11-18) | 사용자 승인 D-03/D-04/D-18 개발 정책 및 D-23/D-15 DB v2 첫 기록 반영. 대기·판정·자동 확인 값 유지. |
 | CR-01/02 (2026-11-16) | 사용자 승인 D-22 이동 증거·선택 걸음, D-23 보호자 3명. G-1 조건부 통과, G-1b 후 G-2. |
 | v1 | 최초 설계: 고정 임계값 + 개인 적응형 임계값, 단계적 알림 |
@@ -344,13 +345,13 @@ onSignal(type, value, now):
     onActivity(type, value, now)
 
 onActivity(type, value, now):
-    isActivity = type in (UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF) or (type == STEP_DELTA and value > 0)
+    isActivity = type in (UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF) or (type in (STEP_DELTA, MOTION_WINDOW) and value > 0)
     if not isActivity: return
 
     if LOG_RAW_EVENTS: insertEvent(ts=now, type, value)        // 베타 빌드에서만
 
     eventBufferCount += 1
-    if type == STEP_DELTA: stepBuffer += value                 // 즉시 DB에 쓰지 않음
+    if type in (STEP_DELTA, MOTION_WINDOW): stepBuffer += value // 이동 단위, 컬럼 이름 유지. 가속도계 사용 중 걸음과 이중 계산하지 않음
 
     closeGap(now)                                              // 5-10
     lastActivityTs = now                                       // 메모리 즉시 갱신, DataStore 저장은 flush 때
@@ -371,15 +372,17 @@ onActivity(type, value, now):
     if open == null: return
     if type == UNLOCK:
         resolveAlert(open, AUTO_PASSIVE, now)                  // 5-6
-    else if type == STEP_DELTA:
-        stepsSinceAlert += value
-        if stepsSinceAlert >= PASSIVE_STEP_THRESHOLD: resolveAlert(open, AUTO_PASSIVE, now)
+    else if type in (STEP_DELTA, MOTION_WINDOW) and evidenceStart >= open.triggeredAt:
+        movementUnitsSinceAlert += value
+        if movementUnitsSinceAlert >= PASSIVE_STEP_THRESHOLD: resolveAlert(open, AUTO_PASSIVE, now)
     // CHARGE_*, MOTION은 수동 확인으로 인정하지 않는다 (알림 응답이 아닌 우연일 수 있음).
     // 이 규칙은 PASSIVE_CONFIRM_TYPES 상수 한 곳에 둔다.
 ```
 
 - 프로세스가 죽으면 버퍼(최대 5분치)가 사라질 수 있습니다. 슬롯 집계는 그래프용이라 허용합니다. 마지막 활동 시각은 메모리에서 즉시 갱신하되 DataStore 저장은 flush와 서비스 종료 시점에 합니다.
 - 수동 확인은 flush를 기다리지 않고 바로 실행됩니다.
+- D-22의 20 이동 단위는 그대로 유지한다. 창 전체/걸음 구간이 알림 이후인 증거만 누적하고, 단발 SIGNIFICANT_MOTION·충전은 응답이 아니다. D-07의 보안 잠금·60초·알림 후10초 규칙은 바꾸지 않는다.
+- 자동 해결 전 열린 알림 여부를 보존해 해당 gap은 학습 대상에서 제외한다. 응답 저장·알람 단계와 DryRun 진입은 같은 mutex로 직렬화한다.
 
 ### 5-2. 걸음 센서 처리 (재부팅 대응) [v2.1 변경]
 
@@ -591,6 +594,10 @@ onLateAck(alertId, now):                                     // SMS 단계 이�
 ```
 
 - 학습이 점점 둔감해지는 문제는 주간 감쇠(5-8)로 막습니다.
+- WP-11 알림 액션은 FLAG_IMMUTABLE PendingIntent로 비공개 CheckInActivity를 직접 연다. 외부에 노출된 MainActivity 딥링크는 화면 열기만 가능하며 응답 명령을 처리하지 않는다. trampoline·full-screen intent 없음.
+- 버튼 확인은 마지막 활동으로 저장하고 살아 있는 Collector 버퍼와 동기화한다. 중복 응답은 학습/취소를 반복하지 않는다. 이전 알림 lateAck가 새 열린 사다리를 취소하지 않게 한다. stage2는 lateAckAt만 추가하며 정정 문자(D-16)는 만들지 않는다.
+- remainingSeconds는 plannedSmsAt-Clock의 올림 초 단위다. 화면에 보이는 대기 중만 프레임 콜백으로 표시하고 판정·DB를 폴링하지 않는다. 시각이 지났어도 DB가 stage2가 되기 전에는 문자 처리 완료라고 표시하지 않는다.
+- WP-11은 아직 DryRun이므로 홈·CheckIn에 실제 문자 미발송을 안내한다. stepSum은 이동 단위여서 홈은 저장된 당일 슬롯의 이동 감지 유무로 표시하고 걸음 수로 오인시키지 않는다.
 
 ### 5-7. 임계값 계산
 
@@ -666,7 +673,7 @@ closeGap(now):
 
 `BuildConfig.DEBUG`일 때만 존재합니다. 릴리스 빌드에는 포함되지 않거나 비활성입니다.
 
-- **SMS dry-run 기본값**: 디버그 빌드의 기본 `SmsGateway`는 `DryRunSmsGateway`(실제 발송 없이 로그와 알림만)입니다. 실제 발송은 디버그 화면의 스위치를 명시적으로 켠 경우에만 하며, 스위치는 앱을 다시 시작하면 꺼짐으로 돌아갑니다. 자동 테스트와 CI에서는 실제 SMS를 절대 보내지 않습니다.
+- **SMS dry-run 안전 경계**: debug·테스트·CI는 항상 `DryRunSmsGateway`이며 실제 발송 스위치는 두지 않습니다. WP-12와 D-06 해소 전에는 실제 발송 경로를 만들지 않습니다. 현재는 release도 DryRun입니다.
 - **값 덮어쓰기**: 무활동 임계값(분)과 알림 대기 시간(초)을 디버그 빌드에서만 덮어쓸 수 있습니다.
 - **디버그 화면 라우트(`debug`)**: 신호 등급, 서비스 실행 여부, `lastActivityTs`, `lastHeartbeatTs`, `aliveSince`, 버퍼 이벤트 수, 최근 `gap_log`·`monitoring_gap`·`alert_log`, 마감 알람 예약 상태(시각과 사용한 방식), 서비스 시작·종료·flush·하트비트·공백 시뮬레이션·"마감 알람 지금 실행" 버튼.
 - 로그에 보호자 번호 전체나 걸음 수 원본을 출력하지 않습니다.
@@ -835,7 +842,7 @@ closeGap(now):
 | D-15 | DB 마이그레이션 정책 | 승인     | 첫 베타 배포 전까지 destructive 허용, 이후 정식 Migration 필수 |
 | D-16 | SMS 이후 사용자가 응답했을 때 보호자에게 정정 문자 | **미결** | 구현하지 않음. `lateAckAt`만 기록 |
 | D-17 | 홈 화면 통계 카드 구조, 캡션 글자 크기 | 잠정     | ON 시안 구조(아이콘/라벨/값 세로 배치), 캡션 15sp(시안). 접근성 검토 시 16sp 상향 검토 |
-| D-18 | 알림 채널(소리/중요도) 설정 | **미결** | 채널 설정은 생성 후 앱이 바꿀 수 없으므로 출시 전 확정. 개발 중에는 앱 삭제 후 재설치로 초기화 |
+| D-18 | 알림 채널(소리/중요도) 설정 | 잠정(A 승인) | 2026-11-19 사용자 A 승인: LOW 무음/DEFAULT 시스템 기본 알림음·진동 없음 2채널 잠정 유지. 생성 후 앱이 바꿀 수 없으므로 출시 전 최종 확정 별도 |
 | D-19 | Room DAO 쓰기 메서드 반환형 | 승인 | [PR #15](https://github.com/hck2025/Anbu/pull/15)의 사람 승인 및 구현을 근거로 삽입·Upsert는 Long, 수정·삭제는 Int 반환. Repository는 새 반환값을 무시해 Unit API 유지. SQL·Entity·DB version 1 변경 없음 |
 | D-20 | Room KSP Kotlin 생성 옵션 | 잠정 | `room.generateKotlin=true`로 Java DAO의 Continuation 서명 충돌 해소(PR #15, Room 2.6.1). 로컬 JVM·빌드·계측 검증 통과. Room 버전 상향 시 옵션 필요성과 생성 코드 호환성을 재검토 |
 | D-22 | 실시간 이동 증거·선택 걸음 | 승인 | 2026-11-16 사용자 선택 A. 저듀티 가속도계+단발 motion, 걸음 선택·이동 단위 환산. 수치 초안은 미검증, G-1b 실기기 검증 |

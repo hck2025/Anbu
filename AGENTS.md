@@ -4,6 +4,7 @@
 간결하게 유지한다. 상세 사양은 `docs/`를 참조한다.
 
 세션 시작 시 docs/DEV_PLAYBOOK.md와 docs/PROGRESS.md를 읽는다
+자율 실행과 세션당 한 번의 push·PR 승인 절차는 docs/DEV_PLAYBOOK.md §12를 따른다.
 
 ## 1. 프로젝트 목적과 비목표
 
