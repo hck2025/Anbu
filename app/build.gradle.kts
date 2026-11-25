@@ -1,4 +1,6 @@
 import anbu.build.VariantProperties
+import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,6 +10,11 @@ plugins {
 
 val variantFile = layout.projectDirectory.file("variant.properties")
 val variantConfig = variantFile.asFile.reader(Charsets.UTF_8).use(VariantProperties::read)
+// Only Gradle consumes signing secrets; never include their values in diagnostics.
+val releaseSigningFile = rootProject.file("keystore.properties")
+val releaseSigning = if (releaseSigningFile.isFile) Properties().apply {
+    releaseSigningFile.inputStream().use { load(it) }
+} else null
 
 android {
     namespace = "com.kghc4232.anbu"
@@ -26,11 +33,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    if (releaseSigning != null) {
+        signingConfigs.create("localRelease") {
+            storeFile = rootProject.file(requireNotNull(releaseSigning.getProperty("storeFile")))
+            storePassword = requireNotNull(releaseSigning.getProperty("storePassword"))
+            keyAlias = requireNotNull(releaseSigning.getProperty("keyAlias"))
+            keyPassword = requireNotNull(releaseSigning.getProperty("keyPassword"))
+        }
+    }
     buildTypes {
         release {
             optimization {
-                enable = false
+                enable = true
             }
+            if (releaseSigning != null) signingConfig = signingConfigs.getByName("localRelease")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -51,6 +67,26 @@ android {
 extra["variantGuardSdkDirectory"] = androidComponents.sdkComponents.sdkDirectory
 extra["variantGuardBuildToolsVersion"] = android.buildToolsVersion
 apply(from = rootProject.file("scripts/check-variant.gradle.kts"))
+
+tasks.register("exportReleaseArtifact") {
+    group = "build"
+    description = "Export a locally signed release APK and SHA-256 when signing is configured."
+    dependsOn("assembleRelease")
+    val signingFile = releaseSigningFile
+    val releaseDirectory = layout.buildDirectory.dir("outputs/apk/release")
+    val destination = rootProject.file("release-out")
+    val artifactName = "anbu-${variantConfig.variant}-${variantConfig.versionName}-${variantConfig.versionCode}.apk"
+    onlyIf { signingFile.isFile }
+    doLast {
+        val apk = requireNotNull(releaseDirectory.get().asFile.listFiles())
+            .single { it.extension == "apk" && !it.name.endsWith("-unsigned.apk") }
+        check(destination.isDirectory || destination.mkdirs()) { "Release export directory unavailable" }
+        val exported = apk.copyTo(destination.resolve(artifactName), overwrite = true)
+        val digest = MessageDigest.getInstance("SHA-256").digest(exported.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        destination.resolve("${exported.name}.sha256").writeText("$digest  ${exported.name}\n")
+    }
+}
 
 ksp {
     // Issue #13: suspend DAO의 Java Continuation 서명 충돌을 피한다.

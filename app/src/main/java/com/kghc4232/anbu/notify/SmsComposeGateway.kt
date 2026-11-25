@@ -58,7 +58,9 @@ class SmsComposeGateway(private val context: Context) : SmsGateway {
             .setContentIntent(open).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .addAction(R.drawable.ic_sms, context.getString(R.string.sms_compose_action), open)
             .build()
-        androidx.core.app.NotificationManagerCompat.from(context).notify(notificationIds.getAndIncrement(), notification)
+        try {
+            androidx.core.app.NotificationManagerCompat.from(context).notify(notificationIds.getAndIncrement(), notification)
+        } catch (_: SecurityException) { return SmsOutcome.PERMISSION_DENIED }
         return SmsOutcome.COMPOSE_NOTIFIED
     }
 }

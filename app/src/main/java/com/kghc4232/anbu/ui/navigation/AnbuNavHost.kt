@@ -64,6 +64,7 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
     val preparing = stringResource(R.string.settings_preparing)
     val testUnavailable = stringResource(R.string.sms_app_unavailable)
     val testOpened = stringResource(R.string.sms_app_opened)
+    val guardianListError = stringResource(R.string.guardian_list_error)
     val notificationNeeded = stringResource(R.string.monitoring_notification_needed)
     val startFailed = stringResource(R.string.monitoring_start_failed)
     fun unavailable() { scope.launch { snack.showSnackbar(preparing) } }
@@ -202,7 +203,7 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
                         if (validateGuardians(listOf(guardian)) is ValidationResult.Success) {
                             val result = SmsGatewayFactory.testMessage(context).open(guardian)
                             scope.launch { snack.showSnackbar(if (result == TestMessageResult.OPENED) testOpened else testUnavailable) }
-                        } else { attempted = true; scope.launch { snack.showSnackbar(context.getString(R.string.guardian_list_error)) } }
+                        } else { attempted = true; scope.launch { snack.showSnackbar(guardianListError) } }
                     }, onBack = ::close,
                     onboardingTotal = setup.size+1+variantOnboarding.size, onboardingIndex = setup.size+1)
             } }

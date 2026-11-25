@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Anbu" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Anbu" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/anbu_background</item>
+    </style>
+    <style name="Theme.Anbu.Starting" parent="Theme.Anbu">
+        <item name="android:windowBackground">@drawable/splash_background</item>
+    </style>
 </resources>

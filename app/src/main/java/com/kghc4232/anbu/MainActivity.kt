@@ -23,6 +23,7 @@ class MainActivity : ComponentActivity() {
         resumeDesiredMonitoring()
     }
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_Anbu)
         super.onCreate(savedInstanceState)
         readDeepLink(intent)
         enableEdgeToEdge()
