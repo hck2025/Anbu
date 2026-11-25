@@ -62,10 +62,11 @@ class AndroidLadderAlarms(private val context: Context,
     private var mode = AlarmMode.ALARM_CLOCK
     override fun configure(mode: AlarmMode) { this.mode = mode }
     override fun stages(alert: AlertLog) {
-        if (alert.stage == 0) schedule(alert.plannedSoundAt, 32) else manager.cancel(pending(32))
+        if (alert.stage == 0 && alert.resolvedAt == null) schedule(alert.plannedSoundAt, 32) else manager.cancel(pending(32))
         if (alert.stage < 2 && alert.resolvedAt == null) schedule(alert.plannedSmsAt, 33, mode == AlarmMode.ALARM_CLOCK) else manager.cancel(pending(33))
     }
     override fun retry(at: Long) = schedule(at, 34, mode == AlarmMode.ALARM_CLOCK)
+    override fun cancelRetry() = manager.cancel(pending(34))
     override fun cancel() { (31..34).forEach { manager.cancel(pending(it)) } }
 }
 
@@ -80,24 +81,33 @@ class AndroidLadderNotifications(private val context: Context) : NotificationGat
             NotificationChannel(LadderChannelPolicy.SOUND, context.getString(R.string.ladder_sound_channel), LadderChannelPolicy.SOUND_IMPORTANCE)
                 .apply { setSound(LadderChannelPolicy.soundUri, android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).build()); enableVibration(LadderChannelPolicy.VIBRATION) }))
     }
-    private fun post(id: Int, channel: String, title: Int, text: Int) {
+    private fun post(id: Int, channel: String, title: Int, text: Int, alert: AlertLog? = null) {
         if (!allowed()) return
         channels()
-        val open = PendingIntent.getActivity(context, 35, Intent(context, MainActivity::class.java),
+        val destination = if (alert == null) Intent(context, MainActivity::class.java) else
+            Intent(context, com.kghc4232.anbu.ui.CheckInActivity::class.java)
+                .setData(android.net.Uri.parse("anbu://check-in/${alert.id}")).putExtra("alertId", alert.id)
+        val open = PendingIntent.getActivity(context, 35, destination,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder = NotificationCompat.Builder(context, channel).setSmallIcon(R.drawable.ic_warning)
             .setContentTitle(context.getString(title)).setContentText(context.getString(text))
             .setContentIntent(open).setAutoCancel(true)
+        if (alert != null) {
+            val confirm = PendingIntent.getActivity(context, 36, Intent(destination)
+                .setAction(com.kghc4232.anbu.logic.CONFIRM_ALERT_ACTION), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            builder.addAction(R.drawable.ic_check_circle, context.getString(R.string.checkin_confirm), confirm)
+        }
         if (channel == LadderChannelPolicy.QUIET) builder.setSilent(true)
         try { manager.notify(id, builder.build()) } catch (_: SecurityException) { }
     }
-    override fun quiet(alert: AlertLog) = post(40, LadderChannelPolicy.QUIET, R.string.ladder_title, R.string.ladder_dry_notice)
+    override fun quiet(alert: AlertLog) = post(40, LadderChannelPolicy.QUIET, R.string.ladder_title, R.string.ladder_dry_notice, alert)
     override fun sound(alert: AlertLog) {
         // Different notification ID allows the sound-channel notification to alert on escalation.
         manager.cancel(40)
-        post(41, LadderChannelPolicy.SOUND, R.string.ladder_sound_title, R.string.ladder_dry_notice)
+        post(41, LadderChannelPolicy.SOUND, R.string.ladder_sound_title, R.string.ladder_dry_notice, alert)
     }
     override fun clearFailure() { manager.cancel(42) }
+    override fun dismiss() { manager.cancel(40); manager.cancel(41); manager.cancel(42) }
     override fun failure(partial: Boolean) = post(42, LadderChannelPolicy.QUIET,
         if (partial) R.string.ladder_partial else R.string.ladder_all_failed, R.string.ladder_dry_notice)
 }

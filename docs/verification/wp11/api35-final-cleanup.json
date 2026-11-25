@@ -1,0 +1,1 @@
+﻿{"deviceNow": 1795082703000, "alerts": [{"id": 1, "triggeredAt": 1795081763234, "stage": 0, "plannedSoundAt": 1795081913234, "soundAt": null, "plannedSmsAt": 1795082063234, "smsSentAt": null, "smsResult": null, "resolvedAt": 1795081896137, "resolution": 1, "lateAckAt": null}], "recipients": [], "feedback": [{"dayType": 0, "feedbackAdjustMin": 15}], "activeAlarms": []}

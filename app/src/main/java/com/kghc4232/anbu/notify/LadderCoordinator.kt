@@ -27,6 +27,7 @@ interface LadderStore {
     suspend fun scheduled(at: Long)
 }
 interface LadderAlarms {
+    fun cancelRetry() {}
     fun configure(mode: AlarmMode) {}
     fun deadline(at: Long)
     fun stages(alert: AlertLog)
@@ -34,6 +35,7 @@ interface LadderAlarms {
     fun cancel()
 }
 interface NotificationGateway {
+    fun dismiss() {}
     fun allowed(): Boolean
     fun quiet(alert: AlertLog)
     fun sound(alert: AlertLog)
@@ -74,7 +76,7 @@ class LadderCoordinator(private val store: LadderStore, private val alarms: Ladd
             if (alert.lateAckAt != null) { store.recipient(row.copy(retryAt = null)); continue }
             if (row.result == SmsOutcome.FAILED.ordinal && row.attempts < Params.SMS_MAX_ATTEMPTS) send(row, now)
         }
-        store.nextRetry()?.let { alarms.retry(it) }
+        store.nextRetry()?.let { alarms.retry(it) } ?: alarms.cancelRetry()
         var current = store.open()
         if (current == null) {
             val threshold = threshold(s, now)
@@ -112,6 +114,7 @@ class LadderCoordinator(private val store: LadderStore, private val alarms: Ladd
             }
         }
         var alert = current ?: return@withLock
+        if (alert.resolvedAt != null) { alarms.stages(alert); return@withLock }
         for (action in reconcile(alert.stage, alert.plannedSoundAt, alert.plannedSmsAt, now)) {
             when (action) {
                 LadderAction.EscalateToSound -> {
@@ -138,7 +141,7 @@ class LadderCoordinator(private val store: LadderStore, private val alarms: Ladd
             }
         }
         alarms.stages(alert)
-        store.nextRetry()?.let { alarms.retry(it) }
+        store.nextRetry()?.let { alarms.retry(it) } ?: alarms.cancelRetry()
         if (alert.resolvedAt != null) {
             val date = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             val next = if (store.countSince(date.atStartOfDay(zone).toInstant().toEpochMilli()) >= Params.MAX_ALERTS_PER_DAY)

@@ -28,6 +28,7 @@ class CollectorService : Service() {
     private var explicitlyStopped = false
     private var receiverRegistered = false
     private var destroyed = false
+    private var accelerationActive = false
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val type = when (intent.action) {
@@ -49,6 +50,7 @@ class CollectorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_REFRESH_PERMISSIONS && !started) { stopSelf(); return START_NOT_STICKY }
         if (!started) {
             CollectorNotificationGateway().startForeground(this)
             started = true
@@ -69,11 +71,14 @@ class CollectorService : Service() {
                         engine.start(available.steps, available.motion, lockSecure, movement.available)
                         initialized = true
                         container.collectorHeartbeat = engine::heartbeat
+                        container.collectorConfirmation = engine::confirmedActivity
+                        container.collectorSettingsChanged = engine::refreshSettings
                         if (!destroyed) {
                             container.alive.started(container.clock.nowMillis())
                             val actual = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) },
                                 onMotion = { enqueue(SignalType.MOTION) })
                             val acceleration = movement.start { walking -> if (walking) enqueue(SignalType.MOTION_WINDOW) }
+                            accelerationActive = acceleration
                             engine.updateCapabilities(actual.steps, actual.motion, lockSecure, acceleration)
                             val filter = IntentFilter().apply {
                                 addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF)
@@ -90,6 +95,12 @@ class CollectorService : Service() {
                         container.monitoringMutex.withLock {
                             when (signal.action) {
                                 ACTION_FLUSH -> engine.flush()
+                                ACTION_REFRESH_PERMISSIONS -> {
+                                    steps.stop()
+                                    val actual = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) }, onMotion = { enqueue(SignalType.MOTION) })
+                                    engine.updateCapabilities(actual.steps, actual.motion,
+                                        getSystemService(KeyguardManager::class.java).isDeviceSecure, accelerationActive)
+                                }
                                 else -> engine.signal(signal.type, signal.value, signal.boot, signal.at)
                             }
                         }
@@ -111,9 +122,10 @@ class CollectorService : Service() {
                         catch (_: Exception) { /* Failure stays visible in debug state. */ }
                     container.publish(container.collectorState.value.copy(running = false, failed = true))
                     stopSelf()
-                } finally { container.collectorHeartbeat = null; container.alive.stopped(); scope.cancel() }
+                } finally { container.collectorHeartbeat = null; container.collectorConfirmation = null; container.collectorSettingsChanged = null; container.alive.stopped(); scope.cancel() }
             }
         }
+        if (intent?.action == ACTION_REFRESH_PERMISSIONS) signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_REFRESH_PERMISSIONS))
         if (BuildConfig.DEBUG) when (intent?.action) {
             ACTION_TEST_WINDOW -> {
                 val now = container.clock.nowMillis()
@@ -146,6 +158,7 @@ class CollectorService : Service() {
 
     private data class Signal(val type: SignalType, val value: Int, val boot: Long, val at: Long, val action: String? = null)
     companion object {
+        const val ACTION_REFRESH_PERMISSIONS = "com.kghc4232.anbu.collector.REFRESH_PERMISSIONS"
         const val ACTION_TEST_WINDOW = "com.kghc4232.anbu.collector.TEST_WINDOW"
         const val ACTION_STOP = "com.kghc4232.anbu.collector.STOP"
         const val ACTION_TEST_ACTIVITY = "com.kghc4232.anbu.collector.TEST_ACTIVITY"

@@ -18,12 +18,14 @@ import com.kghc4232.anbu.ui.theme.*
 
 @Composable
 fun MultiGuardianScreen(values: List<Guardian>, onChange: (List<Guardian>) -> Unit, attempted: Boolean,
-    onboarding: Boolean, onSave: () -> Unit, onTest: () -> Unit, onBack: () -> Unit) {
+    onboarding: Boolean, onSave: () -> Unit, onTest: () -> Unit, onBack: () -> Unit, onboardingTotal: Int? = null) {
     var expanded by rememberSaveable { mutableStateOf(!onboarding || values.size > 1) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().imePadding().padding(Spacing.screenMargin)) {
             AnbuTopBar(stringResource(R.string.guardian_settings_title), onBack)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                if (onboarding && onboardingTotal != null) Text(stringResource(R.string.onboarding_progress, onboardingTotal, onboardingTotal),
+                    style = MaterialTheme.typography.bodyMedium)
                 values.forEachIndexed { index, guardian ->
                     if (index == 0 || expanded) {
                         Text(stringResource(R.string.guardian_slot, index + 1,

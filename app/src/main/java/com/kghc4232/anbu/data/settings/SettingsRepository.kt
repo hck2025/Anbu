@@ -45,6 +45,16 @@ private object Keys {
 }
 
 class SettingsRepository(private val dataStore: DataStore<Preferences>) {
+    suspend fun saveDetection(base: Int, sleepStart: Int, sleepEnd: Int, wait: Int): ValidationResult<Unit> {
+        val invalid = listOf(validateBaseThresholdMinutes(base), validateSleepMinute(sleepStart),
+            validateSleepMinute(sleepEnd), validateWaitMinutes(wait)).filterIsInstance<ValidationResult.Failure>().firstOrNull()
+        if (invalid != null) return invalid
+        dataStore.edit {
+            it[Keys.baseThresholdMin] = base; it[Keys.sleepStartMin] = sleepStart
+            it[Keys.sleepEndMin] = sleepEnd; it[Keys.waitMinutes] = wait
+        }
+        return ValidationResult.Success(Unit)
+    }
     suspend fun setGuardians(input: List<Guardian>): ValidationResult<List<Guardian>> {
         val result = validateGuardians(input)
         if (result is ValidationResult.Success) dataStore.edit { prefs ->

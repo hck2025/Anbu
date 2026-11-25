@@ -97,5 +97,5 @@ private fun WelcomeItemRow(item: WelcomeItem) {
 internal fun defaultWelcomeItems(): List<WelcomeItem> = listOf(
     WelcomeItem(painterResource(R.drawable.ic_directions_walk), stringResource(R.string.welcome_steps_label), stringResource(R.string.welcome_steps_description)),
     WelcomeItem(painterResource(R.drawable.ic_notifications_active), stringResource(R.string.welcome_notification_label), stringResource(R.string.welcome_notification_description)),
-    WelcomeItem(painterResource(R.drawable.ic_sms), stringResource(R.string.welcome_sms_label), stringResource(R.string.welcome_sms_description))
+    WelcomeItem(painterResource(R.drawable.ic_supervisor_account), stringResource(R.string.guardian_settings_title), stringResource(R.string.guardian_guidance))
 )

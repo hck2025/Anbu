@@ -32,6 +32,7 @@ import com.kghc4232.anbu.ui.theme.Spacing
 import com.kghc4232.anbu.ui.theme.AnbuUiShapes
 
 sealed interface CheckInUiState {
+    data object Absent : CheckInUiState
     data class Waiting(val remainingSeconds: Int, val totalSeconds: Int) : CheckInUiState
     data object Confirmed : CheckInUiState
     data object TimedOut : CheckInUiState
@@ -46,16 +47,19 @@ fun CheckInScreen(
 ) {
     val colors = MaterialTheme.colorScheme
     val title = stringResource(when (state) {
+        CheckInUiState.Absent -> R.string.checkin_absent
         is CheckInUiState.Waiting -> R.string.checkin_waiting_title
         CheckInUiState.Confirmed -> R.string.checkin_confirmed_title
         CheckInUiState.TimedOut -> R.string.checkin_timed_out_title
     })
     val subtitle = stringResource(when (state) {
+        CheckInUiState.Absent -> R.string.checkin_absent_hint
         is CheckInUiState.Waiting -> R.string.checkin_waiting_subtitle
         CheckInUiState.Confirmed -> R.string.checkin_confirmed_subtitle
         CheckInUiState.TimedOut -> R.string.checkin_timed_out_subtitle
     })
     val icon = when (state) {
+        CheckInUiState.Absent -> R.drawable.ic_info
         is CheckInUiState.Waiting -> R.drawable.ic_warning
         CheckInUiState.Confirmed -> R.drawable.ic_check_circle
         CheckInUiState.TimedOut -> R.drawable.ic_sms
@@ -69,14 +73,14 @@ fun CheckInScreen(
             ) {
                 Box(Modifier.size(Spacing.heroRing).background(when (state) {
                     is CheckInUiState.Waiting -> AnbuColors.warningTint
-                    CheckInUiState.Confirmed -> AnbuColors.softGreen
+                    CheckInUiState.Confirmed, CheckInUiState.Absent -> AnbuColors.softGreen
                     CheckInUiState.TimedOut -> colors.errorContainer
                 }, AnbuUiShapes.circle), contentAlignment = Alignment.Center) {
                     Icon(painterResource(icon), null,
                         Modifier.size(if (state == CheckInUiState.TimedOut) Spacing.sentIcon else Spacing.checkInIcon),
                         tint = when (state) {
                             is CheckInUiState.Waiting -> colors.secondary
-                            CheckInUiState.Confirmed -> colors.primary
+                            CheckInUiState.Confirmed, CheckInUiState.Absent -> colors.primary
                             CheckInUiState.TimedOut -> colors.tertiary
                         })
                 }
@@ -93,7 +97,7 @@ fun CheckInScreen(
                     is CheckInUiState.Waiting -> AnbuButton(stringResource(R.string.checkin_confirm), onConfirm,
                         leadingIcon = painterResource(R.drawable.ic_check_circle), minHeight = Spacing.prominentButton,
                         iconSize = Spacing.confirmationIcon, textStyle = MaterialTheme.typography.headlineMedium)
-                    CheckInUiState.Confirmed -> AnbuButton(stringResource(R.string.checkin_close), onClose,
+                    CheckInUiState.Confirmed, CheckInUiState.Absent -> AnbuButton(stringResource(R.string.checkin_close), onClose,
                         style = AnbuButtonStyle.Outlined)
                     CheckInUiState.TimedOut -> {
                         AnbuButton(stringResource(R.string.checkin_late_confirm), onConfirm,

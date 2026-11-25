@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="11" failures="1" errors="0" skipped="0" time="0.000" timestamp="2026-11-19T09:24:05" hostname="local">
+  <testsuite name="com.kghc4232.anbu.ExampleInstrumentedTest" tests="1" failures="0" errors="0" skipped="0" time="0.002" timestamp="2026-11-19T09:24:05" hostname="local">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="useAppContext" classname="com.kghc4232.anbu.ExampleInstrumentedTest" time="0.002" />
+  </testsuite>
+  <testsuite name="com.kghc4232.anbu.data.db.ActivityDaoTest" tests="9" failures="0" errors="0" skipped="0" time="0.137" timestamp="2026-11-19T09:24:05" hostname="local">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="recipientRoundTripRetriesAndDuplicateSnapshotDoNotResetResults" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.000" />
+    <testcase name="it01_monitoringOverlapUsesStrictBoundaries" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.001" />
+    <testcase name="it02_databaseVersionAndSevenTableNames" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.012" />
+    <testcase name="it01_smsAttemptsLateAckAndResolutionFourRoundTrip" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.020" />
+    <testcase name="it01_slotThresholdAndPurgeQueries" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.029" />
+    <testcase name="it01_unreliableGapsAreExcluded" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.014" />
+    <testcase name="recipientForeignKeyCascadesWithAlertAndCancelClearsRetries" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.014" />
+    <testcase name="it01_openAlertIsLatestUnresolved" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.013" />
+    <testcase name="it01_triggeredGapsAreExcludedAndSamplesAreSorted" classname="com.kghc4232.anbu.data.db.ActivityDaoTest" time="0.034" />
+  </testsuite>
+  <testsuite name="com.kghc4232.anbu.notify.ResponseIntegrationTest" tests="1" failures="1" errors="0" skipped="0" time="0.760" timestamp="2026-11-19T09:24:05" hostname="local">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="immutableNotificationActionDirectlyOpensAppAndResolvesTheTarget" classname="com.kghc4232.anbu.notify.ResponseIntegrationTest" time="0.760">
+      <failure></failure>
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -12,6 +12,16 @@ import java.time.Instant
 import java.time.ZoneId
 
 class LadderCoordinatorTest {
+    @Test fun responseBeforeSmsPreventsDryRunEvenWhenTheOldAlarmArrivesLate() = runTest {
+        val f=Fixture(); f.start(); val alert=f.store.alerts.getValue(1)
+        f.clock.now += 30_000
+        f.store.update(alert.copy(resolvedAt=f.clock.now,resolution=0))
+        f.store.saved=f.store.saved.copy(lastActivityTs=f.clock.now)
+        f.clock.now=alert.plannedSmsAt+60_000
+        f.coordinator.check(forceReschedule=true)
+        assertTrue(f.calls.isEmpty()); assertTrue(f.store.rows.isEmpty())
+        assertEquals(0,f.store.alerts.getValue(1).resolution)
+    }
     @Test fun sleepEndRechecksActualGapBeforeStartingAndPauseHasAResumeAlarm() = runTest {
         val f = Fixture()
         f.clock.now = Instant.parse("2026-11-18T22:00:00Z").toEpochMilli() // 07:00 KST

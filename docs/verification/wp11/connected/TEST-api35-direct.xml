@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuite name="API35-direct-AndroidJUnitRunner" tests="13" failures="0" errors="0" source="api35-direct-runner.txt" conversion="explicitly converted from AndroidJUnitRunner status records; not Gradle XML">
+  <testcase classname="com.kghc4232.anbu.ExampleInstrumentedTest" name="useAppContext" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="recipientRoundTripRetriesAndDuplicateSnapshotDoNotResetResults" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it01_monitoringOverlapUsesStrictBoundaries" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it02_databaseVersionAndSevenTableNames" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it01_smsAttemptsLateAckAndResolutionFourRoundTrip" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it01_slotThresholdAndPurgeQueries" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it01_unreliableGapsAreExcluded" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="recipientForeignKeyCascadesWithAlertAndCancelClearsRetries" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it01_openAlertIsLatestUnresolved" />
+  <testcase classname="com.kghc4232.anbu.data.db.ActivityDaoTest" name="it01_triggeredGapsAreExcludedAndSamplesAreSorted" />
+  <testcase classname="com.kghc4232.anbu.notify.ResponseIntegrationTest" name="immutableNotificationActionDirectlyOpensAppAndResolvesTheTarget" />
+  <testcase classname="com.kghc4232.anbu.notify.ResponseIntegrationTest" name="atomicResolveFeedbackLateAckAndPerAlertRetryCancellation" />
+  <testcase classname="com.kghc4232.anbu.notify.ResponseIntegrationTest" name="externalDeepLinkShowsThePersistedResolvedAlertWithoutGraphCrash" />
+</testsuite>

@@ -9,6 +9,10 @@ import androidx.room.Upsert
 
 @Dao
 interface ActivityDao {
+    @Query("SELECT * FROM alert_log WHERE id = :id") fun observeAlert(id: Long): kotlinx.coroutines.flow.Flow<AlertLog?>
+    @Query("SELECT * FROM alert_log WHERE resolvedAt IS NULL ORDER BY triggeredAt DESC LIMIT 1") fun observeOpenAlert(): kotlinx.coroutines.flow.Flow<AlertLog?>
+    @Query("SELECT * FROM slot_summary") fun observeSlots(): kotlinx.coroutines.flow.Flow<List<SlotSummary>>
+    @Query("UPDATE alert_recipient SET retryAt = NULL WHERE alertId = :id") suspend fun cancelRecipientRetriesForAlert(id: Long): Int
     // Issue #13 사람 승인: Room/KSP의 void 서명 오류를 피하려고 Unit 쓰기 반환형을 Long/Int로 변경한다.
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertRecipient(row: AlertRecipient): Long
     @Update suspend fun updateRecipient(row: AlertRecipient): Int

@@ -12,6 +12,7 @@ import com.kghc4232.anbu.recovery.*
 import android.os.SystemClock
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
@@ -25,12 +26,17 @@ class AppContainer(context: Context) {
     val clock: Clock = object : Clock { override fun nowMillis() = System.currentTimeMillis() }
     val settings = SettingsRepository.from(context)
     val database = AppDatabase.getInstance(context)
-    val collectorStore = RoomCollectorStore(database, settings)
+    val collectorStore = RoomCollectorStore(database, settings) { alertAt, at -> responses.passiveWithinCollectorLock(alertAt, at) }
     val monitoringMutex = Mutex()
     val alive = ServiceAliveTracker()
     val recoveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val recoveryStore = RoomRecoveryStore(database, settings)
     var collectorHeartbeat: (suspend (Boolean) -> Unit)? = null
+    var collectorConfirmation: (suspend (Long) -> Unit)? = null
+    var collectorSettingsChanged: (suspend () -> Unit)? = null
+    val responses: AlertResponses by lazy { AlertResponses(RoomResponseStore(database, settings) { ZoneId.systemDefault() },
+        alarms, AndroidLadderNotifications(context), clock, monitoringMutex,
+        { at -> collectorConfirmation?.invoke(at) }, { recoveryScope.launch { ladder.check(forceReschedule = true) } }) }
     val recovery = RecoveryCoordinator(recoveryStore, AndroidRecoveryStepReader(context), QuietRecoveryNotice(context),
         clock, { clock.nowMillis() - SystemClock.elapsedRealtime() }, alive, monitoringMutex,
         { recovered -> collectorHeartbeat?.invoke(recovered) })
@@ -52,7 +58,10 @@ class AppContainer(context: Context) {
                     old.sleepStartMin != next.sleepStartMin || old.sleepEndMin != next.sleepEndMin ||
                     old.pausedUntilTs != next.pausedUntilTs || old.alarmMode != next.alarmMode ||
                     (old.monitoringEnabled && !next.monitoringEnabled))) {
-                    try { ladder.check(forceReschedule = true) }
+                    try {
+                        monitoringMutex.withLock { collectorSettingsChanged?.invoke() }
+                        ladder.check(forceReschedule = true)
+                    }
                     catch (cancelled: CancellationException) { throw cancelled }
                     catch (_: Exception) { /* Persisted state is reconciled by the safety-net worker. */ }
                 }
