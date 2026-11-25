@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import com.kghc4232.anbu.R
+import com.kghc4232.anbu.ui.VariantUiStep
 import com.kghc4232.anbu.ui.components.AnbuButton
 import com.kghc4232.anbu.ui.components.AnbuButtonStyle
 import com.kghc4232.anbu.ui.components.AnbuTopBar
@@ -47,7 +48,7 @@ enum class SettingsSignalLevel { FULL, BASIC, MINIMAL }
 fun SettingsMainScreen(
     state: SettingsUiState, onBack: () -> Unit, onGuardian: () -> Unit, onDetection: () -> Unit,
     onPermission: () -> Unit, onBattery: () -> Unit, onPrivacy: () -> Unit, onAppInfo: () -> Unit, onStepPermission: () -> Unit = onPermission,
-    onSmsPermission: () -> Unit = onPermission
+    variantSteps: List<VariantUiStep> = emptyList(), onVariantStep: (String) -> Unit = {}
 ) {
     SettingsPage(stringResource(R.string.settings_title), onBack) {
         SectionTitle(stringResource(R.string.settings_recipient))
@@ -68,7 +69,11 @@ fun SettingsMainScreen(
             PermissionRow(stringResource(R.string.welcome_steps_label), state.stepsAllowed, onStepPermission)
             Text(stringResource(R.string.onboarding_steps_information), style = MaterialTheme.typography.bodyMedium)
             PermissionRow(stringResource(R.string.welcome_notification_label), state.notificationsAllowed, onPermission)
-            PermissionRow(stringResource(R.string.sms_preparing_label), state.smsAllowed, onSmsPermission)
+            Text(stringResource(R.string.sms_preparing_label), style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.variant_delivery_explanation), style = MaterialTheme.typography.bodyMedium)
+        }
+        variantSteps.forEach { step ->
+            AnbuButton(stringResource(R.string.variant_settings_action), { onVariantStep(step.id) })
         }
         com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         if (state.needsBatteryExemption) SettingsCard {

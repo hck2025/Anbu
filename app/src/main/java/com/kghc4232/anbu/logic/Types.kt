@@ -10,9 +10,9 @@ enum class SignalType {
     MOTION_WINDOW, SCREEN_ON, SCREEN_OFF, USER_PRESENT, UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF, STEP_DELTA
 }
 
-enum class NotificationBlockedPolicy { SEND_SMS_AFTER_WAIT, SKIP_AND_WARN }
+enum class NotificationBlockedPolicy { CONTINUE_AFTER_WAIT, SKIP_AND_WARN }
 
-val NOTIFICATION_BLOCKED_POLICY = NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT
+val NOTIFICATION_BLOCKED_POLICY = NotificationBlockedPolicy.CONTINUE_AFTER_WAIT
 val PASSIVE_CONFIRM_TYPES = setOf(SignalType.UNLOCK)
 
 object Params {

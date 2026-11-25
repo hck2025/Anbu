@@ -1,8 +1,13 @@
+import anbu.build.VariantProperties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val variantFile = layout.projectDirectory.file("variant.properties")
+val variantConfig = variantFile.asFile.reader(Charsets.UTF_8).use(VariantProperties::read)
 
 android {
     namespace = "com.kghc4232.anbu"
@@ -14,8 +19,9 @@ android {
         applicationId = "com.kghc4232.anbu"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = variantConfig.versionCode
+        versionName = variantConfig.versionName
+        buildConfigField("String", "VARIANT", "\"${variantConfig.variant}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -39,7 +45,12 @@ android {
         compose = true
         buildConfig = true
     }
+    sourceSets.getByName("test").java.srcDir(rootProject.file("scripts/check-variant/src/main/java"))
 }
+
+extra["variantGuardSdkDirectory"] = androidComponents.sdkComponents.sdkDirectory
+extra["variantGuardBuildToolsVersion"] = android.buildToolsVersion
+apply(from = rootProject.file("scripts/check-variant.gradle.kts"))
 
 ksp {
     // Issue #13: suspend DAO의 Java Continuation 서명 충돌을 피한다.

@@ -85,7 +85,7 @@ class LadderCoordinatorTest {
         override fun failure(partial: Boolean) { failures += partial }
         override fun clearFailure() { cleared = true }
     }
-    private class Fixture(policy: NotificationBlockedPolicy = NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT) {
+    private class Fixture(policy: NotificationBlockedPolicy = NotificationBlockedPolicy.CONTINUE_AFTER_WAIT) {
         val clock = FakeClock(); val store = Store(clock); val alarms = Alarms(); val notices = Notices()
         val calls = mutableListOf<Pair<String,String>>()
         var result: suspend (Guardian) -> SmsOutcome = { SmsOutcome.DRY_RUN }

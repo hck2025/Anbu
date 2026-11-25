@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.R
+import com.kghc4232.anbu.BuildConfig
 import com.kghc4232.anbu.collector.CollectorService
 import com.kghc4232.anbu.recovery.resumeDesiredMonitoring
 import com.kghc4232.anbu.recovery.RecoveryWorkScheduler
@@ -79,6 +80,13 @@ class CollectorDebugActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.safeDrawingPadding().padding(Spacing.screenMargin).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        val composeEnabled by container.debugComposeEnabled.collectAsState()
+                        Text(stringResource(R.string.variant_debug_metadata, BuildConfig.VARIANT, BuildConfig.VERSION_NAME,
+                            BuildConfig.VERSION_CODE), style = MaterialTheme.typography.bodyMedium)
+                        com.kghc4232.anbu.ui.components.AnbuSwitchRow(
+                            title = stringResource(R.string.variant_debug_compose), checked = composeEnabled,
+                            statusText = stringResource(if (composeEnabled) R.string.home_enabled else R.string.home_disabled),
+                            onCheckedChange = { container.debugComposeEnabled.value = it })
                         val guardianSettings by container.settings.settings.collectAsState(initial = SettingsSnapshot())
                         Text(stringResource(R.string.guardian_debug_recipients,
                             com.kghc4232.anbu.notify.DryRunSmsGateway().recipients(guardianSettings.guardians).joinToString()),

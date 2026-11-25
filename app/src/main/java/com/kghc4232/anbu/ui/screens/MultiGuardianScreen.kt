@@ -18,14 +18,16 @@ import com.kghc4232.anbu.ui.theme.*
 
 @Composable
 fun MultiGuardianScreen(values: List<Guardian>, onChange: (List<Guardian>) -> Unit, attempted: Boolean,
-    onboarding: Boolean, onSave: () -> Unit, onTest: () -> Unit, onBack: () -> Unit, onboardingTotal: Int? = null) {
+    onboarding: Boolean, onSave: () -> Unit, onTest: (Guardian) -> Unit, onBack: () -> Unit,
+    onboardingTotal: Int? = null, onboardingIndex: Int? = onboardingTotal) {
     var expanded by rememberSaveable { mutableStateOf(!onboarding || values.size > 1) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.safeDrawingPadding().imePadding().padding(Spacing.screenMargin)) {
             AnbuTopBar(stringResource(R.string.guardian_settings_title), onBack)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                if (onboarding && onboardingTotal != null) Text(stringResource(R.string.onboarding_progress, onboardingTotal, onboardingTotal),
+                if (onboarding && onboardingTotal != null && onboardingIndex != null) Text(stringResource(R.string.onboarding_progress, onboardingIndex, onboardingTotal),
                     style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.variant_delivery_explanation), style = MaterialTheme.typography.bodyMedium)
                 values.forEachIndexed { index, guardian ->
                     if (index == 0 || expanded) {
                         Text(stringResource(R.string.guardian_slot, index + 1,
@@ -36,6 +38,7 @@ fun MultiGuardianScreen(values: List<Guardian>, onChange: (List<Guardian>) -> Un
                             R.string.guardian_name_example, R.drawable.ic_person, false, KeyboardType.Text)
                         GuardianField(guardian.phone, { update(guardian.copy(phone = it)) }, R.string.guardian_phone,
                             R.string.guardian_phone_example, R.drawable.ic_call, false, KeyboardType.Phone)
+                        if (!onboarding) AnbuButton(stringResource(R.string.guardian_test), { onTest(guardian) })
                         if (values.size > 1) AnbuButton(stringResource(R.string.guardian_remove), { onChange(removeGuardian(values, index)) })
                     }
                 }
@@ -44,7 +47,6 @@ fun MultiGuardianScreen(values: List<Guardian>, onChange: (List<Guardian>) -> Un
                 })
                 if (attempted && validateGuardians(values) is ValidationResult.Failure)
                     Text(stringResource(R.string.guardian_list_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                if (!onboarding) AnbuButton(stringResource(R.string.guardian_test), onTest)
             }
             AnbuButton(stringResource(R.string.settings_save), onSave)
         }
