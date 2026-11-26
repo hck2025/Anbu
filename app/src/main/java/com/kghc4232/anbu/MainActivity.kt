@@ -7,7 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
+import com.kghc4232.anbu.ui.theme.enableAnbuEdgeToEdge
 import com.kghc4232.anbu.ui.navigation.AnbuNavHost
 import com.kghc4232.anbu.ui.theme.AnbuTheme
 import com.kghc4232.anbu.recovery.resumeDesiredMonitoring
@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
         setTheme(R.style.Theme_Anbu)
         super.onCreate(savedInstanceState)
         readDeepLink(intent)
-        enableEdgeToEdge()
+        enableAnbuEdgeToEdge()
         setContent {
             AnbuTheme {
                 AnbuNavHost(requestedAlertId = requestedAlertId)
