@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
         enableAnbuEdgeToEdge()
         setContent {
             AnbuTheme {
-                AnbuNavHost(requestedAlertId = requestedAlertId)
+                AnbuNavHost(onExit = { finish() }, requestedAlertId = requestedAlertId)
             }
         }
     }

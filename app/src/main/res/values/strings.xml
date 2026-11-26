@@ -150,4 +150,8 @@
     <string name="variant_settings_action">추가 전송 설정</string>
     <string name="variant_debug_compose">문자 앱 전환 사용</string>
     <string name="variant_debug_metadata">변형 %1$s · 버전 %2$s (%3$d)</string>
+    <string name="exit_confirmation_title">종료하시겠습니까?</string>
+    <string name="exit_confirmation_message">안부 감지가 켜져 있으면 앱을 닫아도 계속 동작해요.</string>
+    <string name="exit_yes">예</string>
+    <string name="exit_no">아니오</string>
 </resources>
