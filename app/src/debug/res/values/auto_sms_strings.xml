@@ -1,0 +1,7 @@
+<resources>
+    <string name="variant_delivery_explanation">디버그 빌드는 기본 DryRun이며 자동으로 실제 문자를 보내지 않아요. 문자 앱 전환을 켜면 보호자별 안내 알림을 표시해요. 전송은 문자 앱에서 직접 눌러 주세요.</string>
+    <string name="welcome_sms_description">디버그 빌드 · 실제 문자 발송 없음</string>
+    <string name="guardian_test_message">디버그 빌드는 시험 문자도 실제로 보내지 않아요.</string>
+    <string name="sms_app_opened">DryRun 시험 요청 · 실제 문자는 보내지 않아요.</string>
+    <string name="sms_compose_not_notified">자동 발송 결과는 추가 전송 설정에서 확인해 주세요. 이 디버그 빌드는 실제 문자를 보내지 않아요.</string>
+</resources>

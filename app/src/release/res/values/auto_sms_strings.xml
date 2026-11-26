@@ -1,0 +1,6 @@
+<resources>
+    <string name="sms_app_opened">시험 문자 요청을 처리하고 있어요. 문자 앱이 열렸다면 직접 전송해 주세요.</string>
+    <string name="sms_compose_not_notified">자동 발송 결과는 설정의 추가 전송 설정에서 확인해 주세요. 직접 문자 앱을 열었다면 전송 여부는 확인할 수 없어요.</string>
+    <string name="ladder_partial">일부 보호자 문자 발송 실패 · 앱에서 확인해 주세요</string>
+    <string name="ladder_all_failed">문자 발송 실패 또는 보호자 미등록 · 앱에서 확인해 주세요</string>
+</resources>
