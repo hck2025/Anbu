@@ -1,5 +1,5 @@
 <resources>
-    <string name="variant_delivery_explanation">응답이 없으면 보호자별로 문자 앱을 여는 알림을 표시해요. 문자 앱에서 직접 전송을 눌러야 하며, 안부지킴이는 전송 여부나 성공 여부를 알 수 없어요.</string>
+    <string name="variant_delivery_explanation">응답이 없으면 보호자별로 문자 앱을 여는 알림을 표시해요. 문자 앱이 열리면 보내기를 눌러 주세요. 안부지킴이는 전송 여부나 성공 여부를 알 수 없어요.</string>
     <string name="home_caption_normal">움직임이 오래 없으면 먼저 본인에게 확인해요. 응답이 없으면 문자 앱을 여는 알림을 표시해요. 전송은 문자 앱에서 직접 눌러 주세요.</string>
     <string name="checkin_wait_message">보호자별로 문자 앱을 여는 알림을 표시해요. 전송은 문자 앱에서 직접 눌러 주세요.</string>
     <string name="checkin_timed_out_title">문자 단계에 도달했어요</string>
