@@ -40,13 +40,14 @@ class AppContainer(context: Context) {
     val recovery = RecoveryCoordinator(recoveryStore, AndroidRecoveryStepReader(context), QuietRecoveryNotice(context),
         clock, { clock.nowMillis() - SystemClock.elapsedRealtime() }, alive, monitoringMutex,
         { recovered -> collectorHeartbeat?.invoke(recovered) })
-    val smsGateway: SmsGateway = DryRunSmsGateway()
+    val debugComposeEnabled = MutableStateFlow(false)
+    val smsGateway: SmsGateway = SmsGatewayFactory.create(appContext) { debugComposeEnabled.value }
     val alarms: AndroidLadderAlarms by lazy { AndroidLadderAlarms(context) { at, activity ->
         recoveryScope.launch { if (at == alarms.previewAt) ladder.scheduleFromActivity(at, activity) }
     } }
     val ladder: LadderCoordinator by lazy { LadderCoordinator(RoomLadderStore(database, settings), alarms,
         AndroidLadderNotifications(context), smsGateway, clock, { ZoneId.systemDefault() }, monitoringMutex,
-        { context.getString(R.string.ladder_dry_message) }, BuildConfig.DEBUG) }
+        { context.getString(R.string.sms_alert_body) }, BuildConfig.DEBUG) }
     init {
         // Event driven settings changes only; startup recovery remains the service/visible/worker responsibility.
         recoveryScope.launch {

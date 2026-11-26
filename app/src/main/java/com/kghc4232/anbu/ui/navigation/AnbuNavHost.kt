@@ -28,6 +28,8 @@ import com.kghc4232.anbu.R
 import com.kghc4232.anbu.collector.CollectorService
 import com.kghc4232.anbu.data.settings.*
 import com.kghc4232.anbu.logic.*
+import com.kghc4232.anbu.notify.SmsGatewayFactory
+import com.kghc4232.anbu.notify.TestMessageResult
 import com.kghc4232.anbu.ui.*
 import com.kghc4232.anbu.ui.screens.*
 import kotlinx.coroutines.flow.first
@@ -60,7 +62,9 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
     val snack = remember { SnackbarHostState() }
     val savedMessage = stringResource(R.string.settings_saved)
     val preparing = stringResource(R.string.settings_preparing)
-    val testPreparing = stringResource(R.string.guardian_test_preparing_multi)
+    val testUnavailable = stringResource(R.string.sms_app_unavailable)
+    val testOpened = stringResource(R.string.sms_app_opened)
+    val guardianListError = stringResource(R.string.guardian_list_error)
     val notificationNeeded = stringResource(R.string.monitoring_notification_needed)
     val startFailed = stringResource(R.string.monitoring_start_failed)
     fun unavailable() { scope.launch { snack.showSnackbar(preparing) } }
@@ -121,6 +125,13 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
     val setup = remember { onboardingPermissions(Build.VERSION.SDK_INT).map {
         if (it == SetupPermission.STEPS) OnboardingStep.STEPS else OnboardingStep.NOTIFICATION
     } }
+    val variantOnboarding = remember { SmsGatewayFactory.onboardingSteps() }
+    val variantSettings = remember { SmsGatewayFactory.settingsSteps() }
+    fun finishOnboarding() { scope.launch {
+        repository.setOnboardingCompleted(true)
+        navController.navigate(AnbuRoutes.Home) { popUpTo(initial) { inclusive = true }; launchSingleTop = true }
+        if (hasNotifications()) startMonitoring() else snack.showSnackbar(notificationNeeded)
+    } }
     Box(modifier.fillMaxSize()) {
         NavHost(navController, startDestination = initial) {
             composable(AnbuRoutes.Home) {
@@ -158,7 +169,7 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
                 if (step != null) {
                     fun advance() { navController.navigate(setup.getOrNull(setup.indexOf(step)+1)?.let(AnbuRoutes::onboarding) ?: AnbuRoutes.GuardianOnboarding) }
                     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { advance() }
-                    OnboardingStepScreen(step, setup.indexOf(step)+1, setup.size+1, onAllow = {
+                    OnboardingStepScreen(step, setup.indexOf(step)+1, setup.size+1+variantOnboarding.size, onAllow = {
                         if (step == OnboardingStep.STEPS) permission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }, onLater = ::advance, onBack = ::close)
@@ -175,21 +186,34 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
                     ::askNotifications, { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
                     ::unavailable, { scope.launch { snack.showSnackbar(BuildConfig.VERSION_NAME) } },
                     onStepPermission = { if (Build.VERSION.SDK_INT >= 29) optionalSteps.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
-                    onSmsPermission = { scope.launch { snack.showSnackbar(testPreparing) } })
+                    variantSteps = variantSettings,
+                    onVariantStep = { navController.navigate("variant/settings/$it") })
             }
             listOf(AnbuRoutes.Guardian, AnbuRoutes.GuardianOnboarding).forEach { route -> composable(route) {
                 MultiGuardianScreen(guardians, { guardians = it }, attempted, route == AnbuRoutes.GuardianOnboarding,
                     onSave = { attempted = true; scope.launch {
                         if (repository.setGuardians(guardians) is ValidationResult.Success) {
                             if (route == AnbuRoutes.GuardianOnboarding) {
-                                repository.setOnboardingCompleted(true)
-                                navController.navigate(AnbuRoutes.Home) { popUpTo(initial) { inclusive = true }; launchSingleTop = true }
-                                if (hasNotifications()) startMonitoring() else snack.showSnackbar(notificationNeeded)
+                                val firstVariantStep = variantOnboarding.firstOrNull()
+                                if (firstVariantStep == null) finishOnboarding()
+                                else navController.navigate("variant/onboarding/${firstVariantStep.id}")
                             } else { close(); snack.showSnackbar(savedMessage) }
                         }
-                    } }, onTest = { scope.launch { snack.showSnackbar(testPreparing) } }, onBack = ::close,
-                    onboardingTotal = setup.size+1)
+                    } }, onTest = { guardian ->
+                        if (validateGuardians(listOf(guardian)) is ValidationResult.Success) {
+                            val result = SmsGatewayFactory.testMessage(context).open(guardian)
+                            scope.launch { snack.showSnackbar(if (result == TestMessageResult.OPENED) testOpened else testUnavailable) }
+                        } else { attempted = true; scope.launch { snack.showSnackbar(guardianListError) } }
+                    }, onBack = ::close,
+                    onboardingTotal = setup.size+1+variantOnboarding.size, onboardingIndex = setup.size+1)
             } }
+            variantOnboarding.forEachIndexed { index, step -> composable("variant/onboarding/${step.id}") {
+                step.content({
+                    val next = variantOnboarding.getOrNull(index + 1)
+                    if (next == null) finishOnboarding() else navController.navigate("variant/onboarding/${next.id}")
+                }, ::close)
+            } }
+            variantSettings.forEach { step -> composable("variant/settings/${step.id}") { step.content(::close, ::close) } }
             composable(AnbuRoutes.Detection) {
                 DetectionSettingsScreen(threshold, sleepStart, sleepEnd, wait, { threshold=it }, { sleepStart=it }, { sleepEnd=it }, { wait=it },
                     onSave = { scope.launch {

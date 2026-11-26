@@ -54,8 +54,8 @@ data class AlertLog(
     val plannedSmsAt: Long,             // 계획된 SMS 단계 시각 (절대 시각)
     val stage: Int,                     // 0=무음, 1=소리, 2=SMS 단계
     val soundAt: Long? = null,          // 실제 소리 단계 실행 시각 (지연 측정용)
-    val smsSentAt: Long? = null,        // 실제 SMS 발송 요청 시각 (지연 측정용)
-    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한없음 3=요청됨 4=DryRun (수신자별 호환 집계)
+    val smsSentAt: Long? = null,        // 문자 단계 처리 시각 (전환 안내는 발송 아님, 지연 측정용)
+    val smsResult: Int? = null,         // 0=성공 1=실패 2=권한/문자앱사용불가 3=요청됨 4=DryRun 5=문자 앱 전환 안내됨, 전송 여부 확인 불가
     val smsAttempts: Int = 0,           // [신규] SMS 발송 시도 횟수
     val resolvedAt: Long? = null,
     val resolution: Int? = null,        // 0=버튼, 1=자동확인, 2=시간초과(SMS), 3=일시정지/해제, 4=알림 차단으로 건너뜀(SKIP_AND_WARN)

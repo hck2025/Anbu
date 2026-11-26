@@ -25,6 +25,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import com.kghc4232.anbu.R
+import com.kghc4232.anbu.data.settings.Guardian
+import com.kghc4232.anbu.notify.SmsOutcome
 import com.kghc4232.anbu.ui.components.AnbuButton
 import com.kghc4232.anbu.ui.components.AnbuButtonStyle
 import com.kghc4232.anbu.ui.theme.AnbuColors
@@ -43,7 +45,11 @@ fun CheckInScreen(
     state: CheckInUiState,
     onConfirm: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    guardians: List<Guardian> = emptyList(),
+    recipientResults: List<Int?> = emptyList(),
+    onMessage: (Guardian) -> Unit = {},
+    messageUnavailable: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     val title = stringResource(when (state) {
@@ -90,6 +96,22 @@ fun CheckInScreen(
                         color = colors.onSurfaceVariant)
                 }
                 if (state is CheckInUiState.Waiting) WaitingDetails(state)
+                if (state is CheckInUiState.Waiting || state == CheckInUiState.TimedOut) {
+                    guardians.forEachIndexed { index, guardian ->
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            AnbuButton(stringResource(R.string.sms_compose_guardian, guardian.name), { onMessage(guardian) },
+                                style = AnbuButtonStyle.Outlined, leadingIcon = painterResource(R.drawable.ic_sms))
+                            val result = recipientResults.getOrNull(index)
+                            if (result != null) Text(stringResource(when (result) {
+                                SmsOutcome.COMPOSE_NOTIFIED.ordinal -> R.string.sms_compose_record
+                                SmsOutcome.DRY_RUN.ordinal -> R.string.sms_dry_record
+                                else -> R.string.sms_compose_not_notified
+                            }), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (messageUnavailable) Text(stringResource(R.string.sms_app_unavailable),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.error)
+                }
             }
             Column(Modifier.padding(top = Spacing.md, bottom = Spacing.screenMargin),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)) {

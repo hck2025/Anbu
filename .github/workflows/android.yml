@@ -3,7 +3,7 @@ name: Android CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'release/**']
 
 permissions:
   contents: read
@@ -30,9 +30,12 @@ jobs:
             gradle/libs.versions.toml
             gradle/wrapper/gradle-wrapper.properties
             gradle/gradle-daemon-jvm.properties
+            app/variant.properties
+            scripts/check-variant/**
+            buildSrc/**
 
-      - name: Verify unit tests, lint, and debug APK
-        run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
+      - name: Verify unit tests, lint, debug APK, and variant guard
+        run: bash ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug :app:checkVariant
 
       - name: Upload failure reports
         if: failure()

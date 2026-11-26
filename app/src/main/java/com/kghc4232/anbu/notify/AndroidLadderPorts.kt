@@ -74,7 +74,7 @@ class AndroidLadderNotifications(private val context: Context) : NotificationGat
     private val manager = NotificationManagerCompat.from(context)
     override fun allowed() = manager.areNotificationsEnabled() && (Build.VERSION.SDK_INT < 33 ||
         ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-    private fun channels() {
+    internal fun channels() {
         context.getSystemService(NotificationManager::class.java).createNotificationChannels(listOf(
             NotificationChannel(LadderChannelPolicy.QUIET, context.getString(R.string.ladder_quiet_channel), LadderChannelPolicy.QUIET_IMPORTANCE)
                 .apply { setSound(null, null); enableVibration(LadderChannelPolicy.VIBRATION) },
@@ -120,7 +120,12 @@ class RoomLadderStore(private val database: AppDatabase, private val preferences
     override suspend fun open() = dao.openAlert()
     override suspend fun alert(id: Long) = dao.getAlert(id)
     override suspend fun insert(alert: AlertLog) = dao.insertAlert(alert)
-    override suspend fun update(alert: AlertLog) { dao.updateAlert(alert) }
+    override suspend fun update(alert: AlertLog) {
+        // Preserve the new delivery record without changing the ladder's recipient loop or retry policy.
+        val composeNotified = alert.smsResult in listOf(SmsOutcome.SUCCESS.ordinal, SmsOutcome.DRY_RUN.ordinal) &&
+            dao.recipients(alert.id).any { it.result == SmsOutcome.COMPOSE_NOTIFIED.ordinal }
+        dao.updateAlert(if (composeNotified) alert.copy(smsResult = SmsOutcome.COMPOSE_NOTIFIED.ordinal) else alert)
+    }
     override suspend fun countSince(at: Long) = dao.countAlertsSince(at)
     override suspend fun lastResolved() = dao.lastResolvedAlertTs()
     override suspend fun recipients(id: Long) = dao.recipients(id)

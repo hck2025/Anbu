@@ -75,6 +75,6 @@ class AuxiliaryRulesTest {
     }
 
     @Test fun blockedNotificationPolicyHasSingleDefault() {
-        assertEquals(NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT, NOTIFICATION_BLOCKED_POLICY)
+        assertEquals(NotificationBlockedPolicy.CONTINUE_AFTER_WAIT, NOTIFICATION_BLOCKED_POLICY)
     }
 }
