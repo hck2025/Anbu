@@ -1,8 +1,8 @@
 package com.kghc4232.anbu.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,15 +21,36 @@ fun MultiGuardianScreen(values: List<Guardian>, onChange: (List<Guardian>) -> Un
     onboarding: Boolean, onSave: () -> Unit, onTest: (Guardian) -> Unit, onBack: () -> Unit,
     onboardingTotal: Int? = null, onboardingIndex: Int? = onboardingTotal) {
     var expanded by rememberSaveable { mutableStateOf(!onboarding || values.size > 1) }
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.safeDrawingPadding().imePadding().padding(Spacing.screenMargin)) {
-            AnbuTopBar(stringResource(R.string.guardian_settings_title), onBack)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            Surface {
+                Box(Modifier.padding(horizontal = Spacing.screenMargin)) {
+                    AnbuTopBar(stringResource(R.string.guardian_settings_title), onBack)
+                }
+            }
+        },
+        bottomBar = {
+            Surface {
+                AnbuButton(stringResource(R.string.settings_save), onSave,
+                    Modifier.padding(horizontal = Spacing.screenMargin, vertical = Spacing.md))
+            }
+        }
+    ) { barPadding ->
+        LazyColumn(
+            modifier = Modifier.padding(barPadding).consumeWindowInsets(barPadding).fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = Spacing.screenMargin, vertical = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            item {
                 if (onboarding && onboardingTotal != null && onboardingIndex != null) Text(stringResource(R.string.onboarding_progress, onboardingIndex, onboardingTotal),
                     style = MaterialTheme.typography.bodyMedium)
                 Text(stringResource(R.string.variant_delivery_explanation), style = MaterialTheme.typography.bodyMedium)
-                values.forEachIndexed { index, guardian ->
-                    if (index == 0 || expanded) {
+            }
+            itemsIndexed(values) { index, guardian ->
+                if (index == 0 || expanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         Text(stringResource(R.string.guardian_slot, index + 1,
                             stringResource(if (index == 0) R.string.guardian_required else R.string.guardian_optional)),
                             style = MaterialTheme.typography.titleLarge)
@@ -42,13 +63,14 @@ fun MultiGuardianScreen(values: List<Guardian>, onChange: (List<Guardian>) -> Un
                         if (values.size > 1) AnbuButton(stringResource(R.string.guardian_remove), { onChange(removeGuardian(values, index)) })
                     }
                 }
+            }
+            item {
                 if (values.size < GUARDIAN_MAX) AnbuButton(stringResource(R.string.guardian_add), {
                     expanded = true; onChange(values + Guardian())
                 })
                 if (attempted && validateGuardians(values) is ValidationResult.Failure)
                     Text(stringResource(R.string.guardian_list_error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
-            AnbuButton(stringResource(R.string.settings_save), onSave)
         }
     }
 }
