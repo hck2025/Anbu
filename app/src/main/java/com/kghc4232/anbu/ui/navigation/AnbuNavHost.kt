@@ -121,6 +121,11 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
         @Suppress("UNCHECKED_CAST") override fun <T: ViewModel> create(modelClass: Class<T>): T = HomeViewModel(container) as T
     })
     val homeState by home.state.collectAsState()
+    DisposableEffect(owner, home) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) home.refreshTime() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     val initial = remember { startDestination ?: if (persisted.onboardingCompleted) AnbuRoutes.Home else AnbuRoutes.Welcome }
     LaunchedEffect(requestedAlertId) { requestedAlertId?.takeIf { it > 0 }?.let { navController.navigate(AnbuRoutes.checkIn(it)) { launchSingleTop = true } } }
     LaunchedEffect(homeState.openAlert?.id, persisted.onboardingCompleted) {

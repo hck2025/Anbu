@@ -19,6 +19,7 @@ interface CollectorStore {
     suspend fun addSlot(slot: SlotSummary)
     suspend fun confirmPassive(expectedAlertAt: Long, at: Long) {}
     suspend fun rawEventCount(): Int
+    suspend fun movementUnits(day: Int): Int
 }
 
 /** Collector emits activity/deadline previews; the WP-10 adapter schedules OS alarms. */
@@ -46,6 +47,8 @@ data class CollectorState(
     val motionWindows: Int = 0,
     val significantMotions: Int = 0,
     val stepIncreases: Int = 0,
+    val movementDay: Int = 0,
+    val movementUnits: Int = 0,
     val failed: Boolean = false
 )
 
@@ -78,12 +81,14 @@ class CollectorEngine(
         lastFlush = clock.nowMillis()
         accelerometer = hasAccelerometer
         val level = detectSignalLevel(hasStep, hasMotion, lockSecure, hasAccelerometer)
+        val today = dayKey(lastFlush, liveZone())
         settings = settings.copy(lockSecure = lockSecure)
         store.saveLevel(level, lockSecure)
         state = state.copy(running = true, level = level,
             lastActivity = settings.lastActivityTs.takeIf { it > 0 } ?: lastFlush,
             thresholdMinutes = computeThreshold(settings.baseThresholdMin, emptyList(), 0, level).minutes,
-            storedEvents = store.rawEventCount())
+            storedEvents = store.rawEventCount(),
+            movementDay = today, movementUnits = store.movementUnits(today))
         updateDeadline()
         flush()
     }
@@ -169,12 +174,19 @@ class CollectorEngine(
             state = state.copy(storedEvents = state.storedEvents + 1)
         }
         val key = dayKey(at, liveZone()) to slotOf(at, liveZone())
+        if (state.movementDay != key.first) {
+            state = state.copy(movementDay = key.first, movementUnits = store.movementUnits(key.first) +
+                slots.values.filter { it.dayKey == key.first }.sumOf { it.stepSum })
+        }
+        val movement = if (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW)) value else 0
         val previous = slots[key] ?: SlotSummary(key.first, key.second, dayTypeOf(at, liveZone()).ordinal, 0, 0)
         slots[key] = previous.copy(eventCount = previous.eventCount + 1,
-            stepSum = previous.stepSum + if (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW)) value else 0)
-        state = state.copy(lastActivity = at, bufferedEvents = state.bufferedEvents + 1)
+            stepSum = previous.stepSum + movement)
+        state = state.copy(lastActivity = at, bufferedEvents = state.bufferedEvents + 1,
+            movementUnits = state.movementUnits + movement)
         updateDeadline()
-        if (at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
+        if (type in setOf(SignalType.UNLOCK, SignalType.CHARGE_ON, SignalType.CHARGE_OFF) ||
+            at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
     }
 
     private fun updateDeadline() {
