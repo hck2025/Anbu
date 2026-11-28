@@ -49,7 +49,7 @@ fun ActivityLogScreen(events: List<ActivityEvent>, running: Boolean, heartbeat: 
                             }
                             Text(stringResource(R.string.activity_service_heartbeat,
                                 if (heartbeat > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,
-                                    java.text.DateFormat.SHORT).format(Date(heartbeat)) else context.getString(R.string.home_movement_none)),
+                                    java.text.DateFormat.SHORT).format(Date(heartbeat)) else stringResource(R.string.home_movement_none)),
                                 style = MaterialTheme.typography.bodyLarge)
                             if (!running) AnbuButton(stringResource(R.string.activity_service_restart), onRestart)
                         }

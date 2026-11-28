@@ -88,3 +88,11 @@
 - 실기기 확인 1: 감지ON 후 화면20초/5초 사용·잠금 해제·충전 연결/분리로 홈 시각과 감지 기록을 비교한다.
 - 실기기 확인 2: 폰을 들고1~2분 걸어 마지막 이동 즉시 갱신과5분 목표 flush 기록을 확인한다(OS 배치 지연 가능).
 - 실기기 확인 3: ‘종료 → 예’·재실행 후 감지/기록 유지와 제조사 배터리 제한 해제 후 장시간 생존을 확인한다.
+
+### F6 CI lint 수정 — 2026-11-29
+
+- PR #33의 Android CI job 141033556023은 `ActivityLogScreen.kt`의 `LocalContextGetResourceValueCall` 오류로 `lintDebug`에서 실패했다. 하트비트가 없을 때의 문자열 조회를 `context.getString`에서 Compose의 `stringResource`로 변경했다. 리소스·화면 문구·감지 동작은 그대로다.
+- testDebugUnitTest: PASSED, XML 20개/테스트131개/실패0/오류0. lintDebug: PASSED, 해당 오류0건, 남은 lint 항목51개는 모두 warning 등급이다.
+- assembleDebug / assembleRelease / checkVariant: PASSED. 이번에는 release의 lintVital 작업도 생략하지 않았으며 소스·병합 매니페스트·의존 라이브러리·APK 권한 가드를 모두 통과했다.
+- checkVariant의 configuration-cache 직렬화 경고는 재현됐지만 캐시를 폐기하고 종료0으로 완료했다. 빌드 실패 원인과 무관한 기존 경고이므로 이번 수정에 섞지 않았다.
+- androidTest·실기기 시험: MANUAL_REQUIRED, 이번 문자열 조회 수정에서는 재실행하지 않았다. F6의 기존 실기기 확인 항목은 위와 같다.
