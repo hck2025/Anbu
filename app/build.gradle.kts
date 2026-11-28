@@ -10,6 +10,9 @@ plugins {
 
 val variantFile = layout.projectDirectory.file("variant.properties")
 val variantConfig = variantFile.asFile.reader(Charsets.UTF_8).use(VariantProperties::read)
+val privacyPolicyUrlLiteral = variantConfig.privacyPolicyUrl
+    .replace("\\", "\\\\").replace("\"", "\\\"")
+    .replace("\n", "\\n").replace("\r", "\\r")
 // Only Gradle consumes signing secrets; never include their values in diagnostics.
 val releaseSigningFile = rootProject.file("keystore.properties")
 val releaseSigning = if (releaseSigningFile.isFile) Properties().apply {
@@ -29,6 +32,7 @@ android {
         versionCode = variantConfig.versionCode
         versionName = variantConfig.versionName
         buildConfigField("String", "VARIANT", "\"${variantConfig.variant}\"")
+        buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrlLiteral\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
