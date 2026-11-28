@@ -69,13 +69,11 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
     val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val savedMessage = stringResource(R.string.settings_saved)
-    val preparing = stringResource(R.string.settings_preparing)
     val testUnavailable = stringResource(R.string.sms_app_unavailable)
     val testOpened = stringResource(R.string.sms_app_opened)
     val guardianListError = stringResource(R.string.guardian_list_error)
     val notificationNeeded = stringResource(R.string.monitoring_notification_needed)
     val startFailed = stringResource(R.string.monitoring_start_failed)
-    fun unavailable() { scope.launch { snack.showSnackbar(preparing) } }
     fun close() { if (!navController.popBackStack()) navController.navigate(AnbuRoutes.Home) { launchSingleTop = true } }
     fun hasNotifications() = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
@@ -218,7 +216,7 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                         try { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
                         catch (_: android.content.ActivityNotFoundException) { scope.launch { snack.showSnackbar(startFailed) } }
                     },
-                    ::unavailable, { scope.launch { snack.showSnackbar(BuildConfig.VERSION_NAME) } },
+                    { scope.launch { snack.showSnackbar(BuildConfig.VERSION_NAME) } },
                     onStepPermission = { if (Build.VERSION.SDK_INT >= 29) optionalSteps.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
                     variantSteps = variantSettings,
                     onVariantStep = { navController.navigate("variant/settings/$it") },
