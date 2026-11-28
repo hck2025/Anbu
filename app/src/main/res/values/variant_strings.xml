@@ -1,5 +1,5 @@
 <resources>
-    <string name="variant_delivery_explanation">움직임이 오래 없고 안부 확인에도 응답이 없을 때 보호자에게 정해진 문자를 자동으로 보내요. 문자 보내기 권한이나 기기 기능이 없으면 문자 앱을 여는 알림을 표시해요. 이 경우 문자 앱에서 직접 전송해야 하며 전송 여부는 확인할 수 없어요.</string>
+    <string name="variant_delivery_explanation">움직임이 오래 없고 안부 확인에도 응답이 없을 때 보호자에게 정해진 문자를 자동으로 보내요.\n\n문자 보내기 권한이나 기기 기능이 없으면 문자 앱을 여는 알림을 표시해요.\n이 경우 문자 앱에서 직접 전송해야 하며 전송 여부는 확인할 수 없어요.</string>
     <string name="home_caption_normal">움직임이 오래 없으면 먼저 본인에게 확인해요. 응답이 없을 때만 보호자에게 문자를 보내요. 문자 보내기 권한이 없으면 알림에서 문자 앱을 열어 직접 전송해 주세요.</string>
     <string name="checkin_wait_message">응답이 없으면 보호자에게 문자를 보내요. 권한이나 기기 기능이 없으면 알림에서 문자 앱을 열어 직접 전송해 주세요.</string>
     <string name="checkin_timed_out_title">문자 단계에 도달했어요</string>
@@ -19,9 +19,9 @@
     <string name="ladder_dry_notice">안부 확인과 보호자별 문자 처리 상태를 앱에서 확인해 주세요. 권한이 없으면 알림에서 문자 앱을 열어 직접 전송해 주세요.</string>
     <string name="sms_preparing_label">문자 전송 방식</string>
     <string name="auto_permission_title">문자 보내기 권한 안내</string>
-    <string name="auto_permission_explanation">설정한 시간 동안 휴대폰의 움직임이 없고 안부 확인 알림에도 응답이 없을 때에만, 등록한 보호자에게 정해진 안부 확인 문자를 보내기 위해 문자 보내기 권한이 필요해요. 시험 문자 버튼을 누르면 선택한 보호자 한 명에게 시험 문자를 요청해요. 문자 내용은 읽지 않으며, 보호자 번호는 휴대폰 안에 저장해요. 보호자에게 보내는 문자 외에 별도 서버로 번호나 본문을 전송하지 않아요. 허용하지 않아도 앱을 사용할 수 있지만 이 경우 문자는 자동으로 보내지지 않아요. 알림에서 직접 문자 앱을 열어 전송해 주세요.</string>
+    <string name="auto_permission_explanation">설정한 시간 동안 휴대폰의 움직임이 없고 안부 확인 알림에도 응답이 없을 때에만, 등록한 보호자에게 정해진 안부 확인 문자를 보내기 위해 문자 보내기 권한이 필요해요.\n\n시험 문자 버튼을 누르면 선택한 보호자 한 명에게 시험 문자를 요청해요.\n\n문자 내용은 읽지 않으며, 보호자 번호는 휴대폰 안에 저장해요.\n보호자에게 보내는 문자 외에 별도 서버로 번호나 본문을 전송하지 않아요.\n\n허용하지 않아도 앱을 사용할 수 있지만 이 경우 문자는 자동으로 보내지지 않아요.\n알림에서 직접 문자 앱을 열어 전송해 주세요.</string>
     <string name="auto_permission_request">문자 보내기 권한 설정</string>
-    <string name="auto_permission_confirm">설명을 확인했어요 · 권한 요청</string>
+    <string name="auto_permission_confirm">확인 및 권한 요청</string>
     <string name="auto_permission_later">나중에</string>
     <string name="auto_mode_automatic">현재 방식: 자동 발송</string>
     <string name="auto_mode_compose">현재 방식: 문자 앱 전환 · 직접 전송 필요</string>
