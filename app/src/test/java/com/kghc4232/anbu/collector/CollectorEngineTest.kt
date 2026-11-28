@@ -98,6 +98,7 @@ class CollectorEngineTest {
         var confirmedAt: Long? = null
         var monitoringGap = false
         override suspend fun settings() = snapshot
+        override suspend fun movementUnits(day: Int) = slots.filter { it.dayKey == day }.sumOf { it.stepSum }
         override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
             snapshot = snapshot.copy(lastActivityTs = activity, lastStepRaw = raw, lastBootStamp = boot, lastHeartbeatTs = heartbeat)
         }
@@ -112,6 +113,59 @@ class CollectorEngineTest {
     }
     private fun engine(store: FakeStore, clock: FakeClock, raw: Boolean = true) = CollectorEngine(
         store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), raw, {})
+
+    @Test fun rareActivitiesPersistImmediatelyInDebugAndRelease() = runTest {
+        for (raw in listOf(true, false)) {
+            val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw)
+            engine.start(false, true, true)
+            for (type in listOf(SignalType.USER_PRESENT, SignalType.CHARGE_ON, SignalType.CHARGE_OFF)) {
+                clock.now += 1_000
+                engine.signal(type)
+                assertEquals(clock.now, store.snapshot.lastActivityTs)
+            }
+            assertEquals(3, store.slots.sumOf { it.eventCount })
+            assertEquals(if (raw) 3 else 0, store.events.size)
+        }
+    }
+
+    @Test fun liveMovementIncludesSavedBaselineWithoutWaitingForFlushOrCountingStepsTwice() = runTest {
+        val store = FakeStore(); val clock = FakeClock()
+        val today = dayKey(clock.now, ZoneId.of("Asia/Seoul"))
+        store.slots += SlotSummary(today, 0, 0, 1, 30)
+        var live = CollectorState()
+        val engine = CollectorEngine(store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), false, { live = it })
+        engine.start(true, true, true, true)
+        clock.now += 1_000
+        engine.signal(SignalType.STEP_DELTA, 100)
+        engine.signal(SignalType.STEP_DELTA, 102)
+        assertEquals(30, live.movementUnits)
+        engine.signal(SignalType.MOTION_WINDOW)
+        assertEquals(40, live.movementUnits)
+        assertEquals(30, store.slots.sumOf { it.stepSum })
+        assertEquals(1, live.bufferedEvents)
+        engine.flush()
+        assertEquals(40, live.movementUnits)
+        assertEquals(40, store.slots.sumOf { it.stepSum })
+        clock.now += 86_400_000L
+        engine.signal(SignalType.MOTION_WINDOW)
+        assertEquals(dayKey(clock.now, ZoneId.of("Asia/Seoul")), live.movementDay)
+        assertEquals(10, live.movementUnits)
+    }
+
+    @Test fun stepOnlyLiveMovementKeepsExistingFlushCadence() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); var live = CollectorState()
+        val engine = CollectorEngine(store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), false, { live = it })
+        engine.start(true, false, true)
+        engine.signal(SignalType.STEP_DELTA, 100)
+        clock.now += 1_000
+        engine.signal(SignalType.STEP_DELTA, 103)
+        assertEquals(3, live.movementUnits)
+        assertTrue(store.slots.isEmpty())
+        clock.now += 300_000
+        engine.signal(SignalType.STEP_DELTA, 104)
+        assertEquals(4, live.movementUnits)
+        assertEquals(4, store.slots.sumOf { it.stepSum })
+    }
 
     @Test fun screenOnAloneAndShortScreenSessionsDoNotCount() = runTest {
         val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock)

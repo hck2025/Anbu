@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.*
@@ -48,6 +49,7 @@ object AnbuRoutes {
     const val Settings = "settings"
     const val Guardian = "settings/guardian"
     const val GuardianOnboarding = "onboarding/guardian"
+    const val ExactAlarmOnboarding = "onboarding/exact-alarm"
     const val Detection = "settings/detection"
     fun onboarding(step: OnboardingStep) = "onboarding/${step.name}"
     fun checkIn(id: Long) = "checkin/$id"
@@ -121,6 +123,11 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
         @Suppress("UNCHECKED_CAST") override fun <T: ViewModel> create(modelClass: Class<T>): T = HomeViewModel(container) as T
     })
     val homeState by home.state.collectAsState()
+    DisposableEffect(owner, home) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) home.refreshTime() }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
     val initial = remember { startDestination ?: if (persisted.onboardingCompleted) AnbuRoutes.Home else AnbuRoutes.Welcome }
     LaunchedEffect(requestedAlertId) { requestedAlertId?.takeIf { it > 0 }?.let { navController.navigate(AnbuRoutes.checkIn(it)) { launchSingleTop = true } } }
     LaunchedEffect(homeState.openAlert?.id, persisted.onboardingCompleted) {
@@ -146,9 +153,9 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                     title = { Text(stringResource(R.string.exit_confirmation_title)) },
                     text = { Text(stringResource(R.string.exit_confirmation_message), style = MaterialTheme.typography.bodyMedium) },
                     confirmButton = {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            AnbuButton(stringResource(R.string.exit_yes), { confirmExit = false; onExit() })
-                            AnbuButton(stringResource(R.string.exit_no), { confirmExit = false }, style = AnbuButtonStyle.Outlined)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            AnbuButton(stringResource(R.string.exit_yes), { confirmExit = false; onExit() }, Modifier.weight(1f))
+                            AnbuButton(stringResource(R.string.exit_no), { confirmExit = false }, Modifier.weight(1f), style = AnbuButtonStyle.Outlined)
                         }
                     }
                 )
@@ -178,7 +185,9 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
             }
             composable(AnbuRoutes.Welcome) {
                 val items = defaultWelcomeItems().filterIndexed { index, _ ->
-                    (index == 0 && OnboardingStep.STEPS in setup) || (index == 1 && OnboardingStep.NOTIFICATION in setup) || index == 2 }
+                    (index == 0 && OnboardingStep.STEPS in setup) || (index == 1 && OnboardingStep.NOTIFICATION in setup) || index == 2 } +
+                    WelcomeItem(painterResource(R.drawable.ic_schedule), stringResource(R.string.exact_alarm_title),
+                        stringResource(R.string.exact_alarm_description))
                 WelcomeScreen(items, { navController.navigate(setup.firstOrNull()?.let(AnbuRoutes::onboarding) ?: AnbuRoutes.GuardianOnboarding) })
             }
             composable(AnbuRoutes.Onboarding, arguments = listOf(navArgument("step") { type = NavType.StringType })) { entry ->
@@ -186,7 +195,7 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                 if (step != null) {
                     fun advance() { navController.navigate(setup.getOrNull(setup.indexOf(step)+1)?.let(AnbuRoutes::onboarding) ?: AnbuRoutes.GuardianOnboarding) }
                     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { advance() }
-                    OnboardingStepScreen(step, setup.indexOf(step)+1, setup.size+1+variantOnboarding.size, onAllow = {
+                    OnboardingStepScreen(step, setup.indexOf(step)+1, setup.size+2+variantOnboarding.size, onAllow = {
                         if (step == OnboardingStep.STEPS) permission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                         else permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }, onLater = ::advance, onBack = ::close)
@@ -211,9 +220,7 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                     onSave = { attempted = true; scope.launch {
                         if (repository.setGuardians(guardians) is ValidationResult.Success) {
                             if (route == AnbuRoutes.GuardianOnboarding) {
-                                val firstVariantStep = variantOnboarding.firstOrNull()
-                                if (firstVariantStep == null) finishOnboarding()
-                                else navController.navigate("variant/onboarding/${firstVariantStep.id}")
+                                navController.navigate(AnbuRoutes.ExactAlarmOnboarding)
                             } else { close(); snack.showSnackbar(savedMessage) }
                         }
                     } }, onTest = { guardian ->
@@ -222,8 +229,15 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                             scope.launch { snack.showSnackbar(if (result == TestMessageResult.OPENED) testOpened else testUnavailable) }
                         } else { attempted = true; scope.launch { snack.showSnackbar(guardianListError) } }
                     }, onBack = ::close,
-                    onboardingTotal = setup.size+1+variantOnboarding.size, onboardingIndex = setup.size+1)
+                    onboardingTotal = setup.size+2+variantOnboarding.size, onboardingIndex = setup.size+1)
             } }
+            composable(AnbuRoutes.ExactAlarmOnboarding) {
+                ExactAlarmOnboardingScreen(setup.size+2, setup.size+2+variantOnboarding.size, onNext = {
+                    val firstVariantStep = variantOnboarding.firstOrNull()
+                    if (firstVariantStep == null) finishOnboarding()
+                    else navController.navigate("variant/onboarding/${firstVariantStep.id}")
+                }, onBack = ::close)
+            }
             variantOnboarding.forEachIndexed { index, step -> composable("variant/onboarding/${step.id}") {
                 step.content({
                     val next = variantOnboarding.getOrNull(index + 1)
