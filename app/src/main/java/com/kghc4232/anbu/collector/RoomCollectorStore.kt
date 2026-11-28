@@ -12,6 +12,8 @@ class RoomCollectorStore(private val db: AppDatabase, private val settings: Sett
     private val passiveResponse: suspend (Long, Long) -> Unit) : CollectorStore {
     private val dao get() = db.activityDao()
     override suspend fun settings() = settings.settings.first()
+    override suspend fun movementUnits(day: Int) = dao.observeSlots().first()
+        .filter { it.dayKey == day }.sumOf { it.stepSum }
     override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) =
         settings.saveCollectorState(activity, raw, boot, heartbeat)
     override suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean) {

@@ -1,5 +1,9 @@
 package com.kghc4232.anbu.ui.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -14,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,6 +55,8 @@ fun SettingsMainScreen(
     onPermission: () -> Unit, onBattery: () -> Unit, onPrivacy: () -> Unit, onAppInfo: () -> Unit, onStepPermission: () -> Unit = onPermission,
     variantSteps: List<VariantUiStep> = emptyList(), onVariantStep: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    var appSettingsUnavailable by remember { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.settings_title), onBack) {
         SectionTitle(stringResource(R.string.settings_recipient))
         SettingsRow(R.drawable.ic_supervisor_account, stringResource(R.string.guardian_settings_title),
@@ -64,6 +71,7 @@ fun SettingsMainScreen(
             SettingsSignalLevel.MINIMAL -> R.string.settings_signal_low
         }
         SettingsRow(R.drawable.ic_sensors, stringResource(R.string.settings_accuracy), stringResource(signal), null)
+        com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         SectionTitle(stringResource(R.string.settings_permissions))
         SettingsCard {
             PermissionRow(stringResource(R.string.welcome_steps_label), state.stepsAllowed, onStepPermission)
@@ -71,11 +79,18 @@ fun SettingsMainScreen(
             PermissionRow(stringResource(R.string.welcome_notification_label), state.notificationsAllowed, onPermission)
             Text(stringResource(R.string.sms_preparing_label), style = MaterialTheme.typography.labelLarge)
             Text(stringResource(R.string.variant_delivery_explanation), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.settings_app_permissions_hint), style = MaterialTheme.typography.bodyMedium)
+            AnbuButton(stringResource(R.string.settings_app_permissions_open), {
+                appSettingsUnavailable = false
+                try { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:${context.packageName}"))) }
+                catch (_: ActivityNotFoundException) { appSettingsUnavailable = true }
+            }, style = AnbuButtonStyle.Outlined, leadingIcon = painterResource(R.drawable.ic_settings))
+            if (appSettingsUnavailable) Text(stringResource(R.string.settings_open_failed), style = MaterialTheme.typography.bodyMedium)
         }
         variantSteps.forEach { step ->
             AnbuButton(stringResource(R.string.variant_settings_action), { onVariantStep(step.id) })
         }
-        com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         if (state.needsBatteryExemption) SettingsCard {
             SettingsNote(R.drawable.ic_battery_alert, stringResource(R.string.settings_battery_title))
             Text(stringResource(R.string.settings_battery_hint), style = MaterialTheme.typography.bodyMedium)
