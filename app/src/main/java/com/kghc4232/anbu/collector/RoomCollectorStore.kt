@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 class RoomCollectorStore(private val db: AppDatabase, private val settings: SettingsRepository,
+    private val activityLogs: com.kghc4232.anbu.data.ActivityLogRepository,
     private val passiveResponse: suspend (Long, Long) -> Unit) : CollectorStore {
     private val dao get() = db.activityDao()
     override suspend fun settings() = settings.settings.first()
@@ -21,7 +22,7 @@ class RoomCollectorStore(private val db: AppDatabase, private val settings: Sett
         settings.setSignalLevel(level)
         settings.setLockSecure(lockSecure)
     }
-    override suspend fun insertEvent(event: ActivityEvent) { dao.insertEvent(event) }
+    override suspend fun insertEvent(event: ActivityEvent) { activityLogs.insert(event) }
     override suspend fun insertGap(gap: GapLog) { dao.insertGap(gap) }
     override suspend fun hasMonitoringGap(start: Long, end: Long) = dao.overlapsMonitoringGap(start, end) > 0
     override suspend fun openAlertTime() = dao.openAlert()?.triggeredAt

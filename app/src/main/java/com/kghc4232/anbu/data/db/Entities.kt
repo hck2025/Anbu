@@ -5,7 +5,7 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-// 원시 이벤트: 베타 로그 추출용. 배포 빌드(LOG_RAW_EVENTS=false)에서는 저장하지 않음. 14일 보관
+// 사용자 감지 기록: 모든 빌드에서 28일/최대5000행. debug 상세 이동은 음수 type으로 구분한다.
 @Entity(tableName = "activity_event", indices = [Index("ts")])
 data class ActivityEvent(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

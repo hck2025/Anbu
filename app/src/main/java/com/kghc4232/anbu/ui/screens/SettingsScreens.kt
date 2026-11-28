@@ -53,7 +53,7 @@ enum class SettingsSignalLevel { FULL, BASIC, MINIMAL }
 fun SettingsMainScreen(
     state: SettingsUiState, onBack: () -> Unit, onGuardian: () -> Unit, onDetection: () -> Unit,
     onPermission: () -> Unit, onBattery: () -> Unit, onPrivacy: () -> Unit, onAppInfo: () -> Unit, onStepPermission: () -> Unit = onPermission,
-    variantSteps: List<VariantUiStep> = emptyList(), onVariantStep: (String) -> Unit = {}
+    variantSteps: List<VariantUiStep> = emptyList(), onVariantStep: (String) -> Unit = {}, onActivityLog: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var appSettingsUnavailable by remember { mutableStateOf(false) }
@@ -71,6 +71,7 @@ fun SettingsMainScreen(
             SettingsSignalLevel.MINIMAL -> R.string.settings_signal_low
         }
         SettingsRow(R.drawable.ic_sensors, stringResource(R.string.settings_accuracy), stringResource(signal), null)
+        SettingsRow(R.drawable.ic_schedule, stringResource(R.string.activity_log_title), stringResource(R.string.activity_log_summary), onActivityLog)
         com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         SectionTitle(stringResource(R.string.settings_permissions))
         SettingsCard {

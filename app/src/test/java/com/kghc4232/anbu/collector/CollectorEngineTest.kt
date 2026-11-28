@@ -149,7 +149,7 @@ class CollectorEngineTest {
                 assertEquals(clock.now, store.snapshot.lastActivityTs)
             }
             assertEquals(3, store.slots.sumOf { it.eventCount })
-            assertEquals(if (raw) 3 else 0, store.events.size)
+            assertEquals(3, store.events.size)
         }
     }
 
@@ -226,7 +226,8 @@ class CollectorEngineTest {
         engine.signal(SignalType.STEP_DELTA, 3, 2_000_000)
         engine.signal(SignalType.STEP_DELTA, 5, 2_000_000)
         engine.flush()
-        assertEquals(listOf(3, 2), store.events.map { it.value })
+        assertEquals(listOf(3, 2), store.events.filter { it.type < 0 }.map { it.value })
+        assertEquals(1, store.events.count { it.type == EventType.MOTION })
         assertEquals(5, store.slots.sumOf { it.stepSum })
         assertEquals(5, store.snapshot.lastStepRaw)
         assertEquals(2_000_000L, store.snapshot.lastBootStamp)
@@ -244,14 +245,14 @@ class CollectorEngineTest {
         assertEquals(122, store.snapshot.lastStepRaw)
     }
 
-    @Test fun flushRetainsSlotBoundariesAndReleaseDisablesRawEvents() = runTest {
+    @Test fun flushRetainsSlotBoundariesAndReleaseStoresUserEventsWithoutRawDetails() = runTest {
         val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw = false)
         engine.start(false, false, true)
         engine.signal(SignalType.USER_PRESENT)
         clock.now += 60_000
         engine.signal(SignalType.CHARGE_ON)
         engine.stop()
-        assertTrue(store.events.isEmpty())
+        assertEquals(listOf(EventType.UNLOCK, EventType.CHARGE_ON), store.events.map { it.type })
         assertEquals(2, store.slots.size)
         assertNotEquals(store.slots[0].slot, store.slots[1].slot)
         assertEquals(2, store.slots.sumOf { it.eventCount })
@@ -268,5 +269,44 @@ class CollectorEngineTest {
         assertEquals(60, store.gaps.single().gapMin)
         assertFalse(store.gaps.single().reliable)
         assertTrue(store.gaps.single().triggeredAlert)
+    }
+
+    @Test fun screenUsePersistsAtFifteenSecondsWithOrWithoutSecureLock() = runTest {
+        for (secure in listOf(true, false)) {
+            val clock = FakeClock(); val store = FakeStore(); val engine = engine(store, clock, false)
+            engine.start(false, false, secure)
+            engine.signal(SignalType.SCREEN_OFF) // Unknown pre-start session must not count.
+            engine.signal(SignalType.SCREEN_ON)
+            clock.now += 5_000
+            engine.signal(SignalType.SCREEN_OFF)
+            assertTrue(store.events.isEmpty())
+            engine.signal(SignalType.SCREEN_ON)
+            clock.now += 15_000
+            engine.signal(SignalType.SCREEN_OFF)
+            assertEquals(EventType.SCREEN_USE, store.events.single().type)
+            assertEquals(clock.now, store.snapshot.lastActivityTs)
+            assertNull(store.confirmedAt)
+        }
+    }
+
+    @Test fun movementIsOneUserRowPerFlushInBothBuildsAndOnlyDebugKeepsDetails() = runTest {
+        for (raw in listOf(false, true)) {
+            val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw)
+            engine.start(true, true, true, true)
+            engine.signal(SignalType.STEP_DELTA, 100)
+            clock.now += 1_000
+            engine.signal(SignalType.STEP_DELTA, 101)
+            engine.signal(SignalType.MOTION)
+            engine.signal(SignalType.MOTION_WINDOW)
+            assertTrue(store.events.none { it.type > 0 })
+            val movementAt = clock.now
+            clock.now += 300_000
+            engine.flush()
+            assertEquals(listOf(EventType.MOTION), store.events.filter { it.type > 0 }.map { it.type })
+            assertEquals(movementAt, store.events.single { it.type > 0 }.ts)
+            assertEquals(if (raw) 3 else 0, store.events.count { it.type < 0 })
+            engine.flush()
+            assertEquals(1, store.events.count { it.type > 0 })
+        }
     }
 }

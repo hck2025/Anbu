@@ -39,6 +39,7 @@ import com.kghc4232.anbu.ui.theme.Spacing
 import com.kghc4232.anbu.ui.screens.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.util.Date
 
 object AnbuRoutes {
@@ -51,6 +52,7 @@ object AnbuRoutes {
     const val GuardianOnboarding = "onboarding/guardian"
     const val ExactAlarmOnboarding = "onboarding/exact-alarm"
     const val Detection = "settings/detection"
+    const val ActivityLog = "settings/activity-log"
     fun onboarding(step: OnboardingStep) = "onboarding/${step.name}"
     fun checkIn(id: Long) = "checkin/$id"
 }
@@ -219,7 +221,20 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                     ::unavailable, { scope.launch { snack.showSnackbar(BuildConfig.VERSION_NAME) } },
                     onStepPermission = { if (Build.VERSION.SDK_INT >= 29) optionalSteps.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
                     variantSteps = variantSettings,
-                    onVariantStep = { navController.navigate("variant/settings/$it") })
+                    onVariantStep = { navController.navigate("variant/settings/$it") },
+                    onActivityLog = { navController.navigate(AnbuRoutes.ActivityLog) })
+            }
+            composable(AnbuRoutes.ActivityLog) {
+                val events by container.activityLogs.events.collectAsState(initial = emptyList())
+                ActivityLogScreen(events,
+                    detectionServiceRunning(homeState.live.running && persisted.monitoringEnabled, persisted.lastHeartbeatTs, visibleNow),
+                    persisted.lastHeartbeatTs, ::startMonitoring, {
+                        scope.launch { container.monitoringMutex.withLock {
+                            // Flush buffered movement before deleting so cleared rows cannot reappear.
+                            container.collectorHeartbeat?.invoke(false)
+                            container.activityLogs.clear()
+                        } }
+                    }, ::close)
             }
             listOf(AnbuRoutes.Guardian, AnbuRoutes.GuardianOnboarding).forEach { route -> composable(route) {
                 MultiGuardianScreen(guardians, { guardians = it }, attempted, route == AnbuRoutes.GuardianOnboarding,

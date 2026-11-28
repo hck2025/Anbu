@@ -11,6 +11,9 @@ import kotlinx.coroutines.*
 import java.util.concurrent.TimeUnit
 
 object RecoveryWorkScheduler {
+    private const val WEEKLY = "anbu_weekly_maintenance"
+    fun ensureWeekly(context: Context) = WorkManager.getInstance(context).enqueueUniquePeriodicWork(WEEKLY,
+        ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<WeeklyMaintenanceWorker>(7, TimeUnit.DAYS).build())
     private const val PERIODIC = "anbu_safety_net"
     private const val BOOT = "anbu_boot_recovery"
     const val TRIGGER = "recovery_trigger"
@@ -22,6 +25,14 @@ object RecoveryWorkScheduler {
         ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<SafetyNetWorker>()
             .setInputData(workDataOf(TRIGGER to RecoveryTrigger.BOOT.name)).build())
     fun checkNow(context: Context) = WorkManager.getInstance(context).enqueue(OneTimeWorkRequestBuilder<SafetyNetWorker>().build())
+}
+
+class WeeklyMaintenanceWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = try {
+        (applicationContext as AnbuApplication).container.activityLogs.weeklyMaintenance()
+        Result.success()
+    } catch (cancelled: CancellationException) { throw cancelled }
+      catch (_: Exception) { Result.retry() }
 }
 
 class SafetyNetWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

@@ -74,6 +74,7 @@ class CollectorEngine(
     private var passiveUnits = 0
     private var lastStepAt = 0L
     private var screenOnAt: Long? = null
+    private var pendingMovementAt: Long? = null
     private val slots = linkedMapOf<Pair<Int, Int>, SlotSummary>()
 
     suspend fun start(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean, hasAccelerometer: Boolean = false) {
@@ -170,18 +171,19 @@ class CollectorEngine(
                 dayType = dayTypeOf(at, liveZone()).ordinal, triggeredAlert = alertAt != null,
                 reliable = !store.hasMonitoringGap(from, at)))
         }
-        if (recordRawEvents) {
+        if (movementDetected) {
+            pendingMovementAt = at
+            if (recordRawEvents) recordEvent(
+                if (type == SignalType.STEP_DELTA) -EventType.STEP_DELTA else -EventType.MOTION, value, at)
+        } else {
             val eventType = when (type) {
                 SignalType.UNLOCK -> EventType.UNLOCK
                 SignalType.SCREEN_USE -> EventType.SCREEN_USE
-                SignalType.MOTION -> EventType.MOTION
                 SignalType.CHARGE_ON -> EventType.CHARGE_ON
                 SignalType.CHARGE_OFF -> EventType.CHARGE_OFF
-                SignalType.MOTION_WINDOW -> EventType.MOTION
-                else -> EventType.STEP_DELTA
+                else -> return
             }
-            store.insertEvent(ActivityEvent(ts = at, type = eventType, value = value))
-            state = state.copy(storedEvents = state.storedEvents + 1)
+            recordEvent(eventType, 0, at)
         }
         val key = dayKey(at, liveZone()) to slotOf(at, liveZone())
         if (state.movementDay != key.first) {
@@ -208,6 +210,10 @@ class CollectorEngine(
     }
 
     suspend fun flush(at: Long = clock.nowMillis()) {
+        pendingMovementAt?.let { movementAt ->
+            recordEvent(EventType.MOTION, 0, movementAt)
+            pendingMovementAt = null
+        }
         val pending = slots.entries.iterator()
         while (pending.hasNext()) {
             store.addSlot(pending.next().value)
@@ -217,6 +223,11 @@ class CollectorEngine(
         lastFlush = at
         state = state.copy(bufferedEvents = 0)
         publish(state)
+    }
+
+    private suspend fun recordEvent(type: Int, value: Int, at: Long) {
+        store.insertEvent(ActivityEvent(ts = at, type = type, value = value))
+        state = state.copy(storedEvents = (state.storedEvents + 1).coerceAtMost(ActivityLogPolicy.MAX_ROWS))
     }
 
     suspend fun heartbeat(recovered: Boolean) {
