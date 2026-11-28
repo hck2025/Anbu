@@ -14,6 +14,7 @@
 
 | 버전 | 변경 |
 |---|---|
+| F6 (2026-11-29) | 사용자 승인 D-07: 잠금과 관계없이 SCREEN_OFF 시 15초 이상 화면 사용 인정, USER_PRESENT는 잠금 해제. 화면 켜짐만 제외·알림 직후 10초 제외 유지. 양수 걸음은 가속도계 유무와 관계없이 활동 인정하며 학습·자동 응답의 중복 방지는 유지. |
 | WP-11·현장 판정 (2026-11-19) | 사용자 G-1/G-1b/G-2 통과·D-18 A 잠정 유지 승인. 이동 단위 자동 확인·직접 알림 응답·lateAck·실제 화면 저장 연결. 수치 변경 없음. |
 | WP-10 (2026-11-18) | 사용자 승인 D-03/D-04/D-18 개발 정책 및 D-23/D-15 DB v2 첫 기록 반영. 대기·판정·자동 확인 값 유지. |
 | CR-01/02 (2026-11-16) | 사용자 승인 D-22 이동 증거·선택 걸음, D-23 보호자 3명. G-1 조건부 통과, G-1b 후 G-2. |
@@ -102,7 +103,7 @@ object Params {
     // 0.8~2.5Hz 자기상관 >=0.65, 최다 단일 표본 에너지 비율 <=0.15
     // 걷기 유사 창 1개=이동 10단위, 걸음 1개=1단위. 20/30 기준은 유지.
     const val STEP_FLUSH_INTERVAL_MIN = 5
-    const val INSECURE_LOCK_MIN_SCREEN_ON_SEC = 60 // 잠금 화면이 없는 폰에서 화면 켜짐을 사용으로 인정하는 최소 시간
+    const val SCREEN_USE_MIN_SEC = 15 // 잠금 방식과 관계없이 화면을 끌 때 화면 사용 인정
     const val STEP_REBOOT_TOLERANCE_MS = 120_000   // [v2.1 신규] 부팅 시각 추정값 허용 오차
 }
 
@@ -298,16 +299,16 @@ detectSignalLevel(hasStep, hasMotion, lockSecure, hasAccelerometer=false):      
 | BASIC | 잠금 해제, 충전, 움직임(가능 시) | 4시간 | "보통" |
 | MINIMAL | 잠금 해제, 충전 | 6시간 | "낮음. 휴대폰을 자주 사용할 때 더 정확해요" |
 
-### 잠금 화면이 없는 폰
+### 공통 화면 사용 인정 (D-07)
 
-잠금 화면이 없으면 "잠금 해제"가 화면 켜짐과 구분되지 않습니다. 알림이나 전화로 화면이 켜져도 활동으로 잡히는 문제를 막기 위해:
+USER_PRESENT는 잠금 해제로 인정합니다. 잠금 유무와 관계없이 화면을 끌 때 15초 이상 켜져 있었다면 별도의 화면 사용으로 인정합니다. 화면 켜짐만으로는 인정하지 않습니다.
 
 ```
-shouldCountScreenOffAsUnlock(lockSecure, screenOnDurationMs):     // 순수 함수
-    return lockSecure == false and screenOnDurationMs >= INSECURE_LOCK_MIN_SCREEN_ON_SEC * 1000
+shouldCountScreenUse(screenOnDurationMs):     // 순수 함수
+    return screenOnDurationMs >= SCREEN_USE_MIN_SEC * 1000
 ```
 
-- 60초 기준은 **검증되지 않은 가정**(D-07)입니다. 베타에서 확인하세요.
+- 15초 공통 규칙은 사용자 요청으로 승인됨(D-07). 알림 후 10초 안에 켜진 화면의 사용 인정 제외는 유지합니다. 화면 사용은 자동 응답의 잠금 해제 증거로 취급하지 않습니다.
 - 걸음 센서 없이도 정상 사용하되 서비스 사망 중 소급 증거가 없다는 한계을 앱 설명과 보고서의 한계 항목에 적습니다.
 
 ---
@@ -336,16 +337,16 @@ onSignal(type, value, now):
         screenOnStart = now                  // 활동으로 인정하지 않음 (알림·전화로도 켜짐)
         return
     if type == SCREEN_OFF:
-        if shouldCountScreenOffAsUnlock(lockSecure, now - screenOnStart)
+        if shouldCountScreenUse(now - screenOnStart)
            and (screenOnStart - lastAlertPostedAt) >= IGNORE_AFTER_ALERT_SEC * 1000:
-            onActivity(UNLOCK, 0, now)       // 잠금 화면이 없는 폰의 대체 규칙
+            onActivity(SCREEN_USE, 0, now)   // 잠금 방식 공통, 자동 응답 증거 아님
         flush(now)                           // 화면이 꺼질 때 저장
         return
     if type == USER_PRESENT: type = UNLOCK   // 잠금 화면이 있는 폰의 잠금 해제
     onActivity(type, value, now)
 
 onActivity(type, value, now):
-    isActivity = type in (UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF) or (type in (STEP_DELTA, MOTION_WINDOW) and value > 0)
+    isActivity = type in (UNLOCK, SCREEN_USE, MOTION, CHARGE_ON, CHARGE_OFF) or (type in (STEP_DELTA, MOTION_WINDOW) and value > 0)
     if not isActivity: return
 
     if LOG_RAW_EVENTS: insertEvent(ts=now, type, value)        // 베타 빌드에서만
@@ -381,7 +382,7 @@ onActivity(type, value, now):
 
 - 프로세스가 죽으면 버퍼(최대 5분치)가 사라질 수 있습니다. 슬롯 집계는 그래프용이라 허용합니다. 마지막 활동 시각은 메모리에서 즉시 갱신하되 DataStore 저장은 flush와 서비스 종료 시점에 합니다.
 - 수동 확인은 flush를 기다리지 않고 바로 실행됩니다.
-- D-22의 20 이동 단위는 그대로 유지한다. 창 전체/걸음 구간이 알림 이후인 증거만 누적하고, 단발 SIGNIFICANT_MOTION·충전은 응답이 아니다. D-07의 보안 잠금·60초·알림 후10초 규칙은 바꾸지 않는다.
+- D-22의 20 이동 단위는 그대로 유지한다. 창 전체/걸음 구간이 알림 이후인 증거만 누적하고, 단발 SIGNIFICANT_MOTION·충전·화면 사용은 응답이 아니다. D-07 화면 사용은 잠금과 관계없이 15초로 대체하고 알림 후10초 제외 규칙은 유지한다.
 - 자동 해결 전 열린 알림 여부를 보존해 해당 gap은 학습 대상에서 제외한다. 응답 저장·알람 단계와 DryRun 진입은 같은 mutex로 직렬화한다.
 
 ### 5-2. 걸음 센서 처리 (재부팅 대응) [v2.1 변경]
@@ -831,7 +832,7 @@ closeGap(now):
 | D-04 | SMS 단계 알람 기본 방식 | 잠정     | `ALARM_CLOCK`(상태바 알람 아이콘 부작용 가능). 베타에서 `EXACT_IDLE`과 지연 비교 |
 | D-05 | 알림 권한 없을 때 정책 | 잠정     | `SEND_SMS_AFTER_WAIT`(안전 우선, 보호자에게 불필요한 문자 가능). 대안 `SKIP_AND_WARN`. 정상 흐름에서는 P9에서 알림 권한 없이 감지를 켤 수 없게 막음 |
 | D-06 | SEND_SMS 사용 가능 여부(원스토어 정책, OS 정책), 대안(문자 앱 연동) | **미결** | **WP-12 착수 전에 사람이 조사.** WP-10까지는 dry-run으로 진행 가능 |
-| D-07 | 잠금 화면 없는 폰의 화면 켜짐 60초 규칙 | 잠정     | 베타에서 검증 |
+| D-07 | USER_PRESENT 잠금 해제·잠금 방식 공통 SCREEN_OFF 15초 이상 화면 사용, 켜짐만 제외·알림 후10초 제외 유지 | 승인 | 2026-11-29 사용자 F6 요청. 순수 규칙 JVM 검증, API37·실기기 상태는 FINAL_VERIFICATION 참조 |
 | D-08 | 임계값 수치(분위수 95%, 여유계수 1.3, 하한 3/4/6h, 상한 12h, 피드백 +15/최대 90/주간 감쇠 15) | 잠정     | 베타 데이터로 조정 |
 | D-09 | 대기 시간 옵션 | 승인     | 3/5/10분 (1분 삭제, 기본 3분) |
 | D-10 | 폰트 | 잠정     | 시스템 기본 폰트. Noto Sans KR 번들은 앱 용량과 함께 나중에 결정. 다운로드형 폰트는 사용하지 않음 |
