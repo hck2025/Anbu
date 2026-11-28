@@ -31,12 +31,43 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.kghc4232.anbu.R
 import com.kghc4232.anbu.ui.components.AnbuButton
+import com.kghc4232.anbu.ui.components.ExactAlarmGuidance
 import com.kghc4232.anbu.ui.theme.AnbuColors
 import com.kghc4232.anbu.ui.theme.AnbuUiShapes
 import com.kghc4232.anbu.ui.theme.AnbuUiTypography
 import com.kghc4232.anbu.ui.theme.Spacing
 
 enum class OnboardingStep { STEPS, NOTIFICATION, SMS }
+
+@Composable
+fun ExactAlarmOnboardingScreen(index: Int, total: Int, onNext: () -> Unit, onBack: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.safeDrawingPadding().padding(horizontal = Spacing.screenMargin)) {
+            OnboardingBackRow(onBack)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
+                .padding(top = Spacing.sm, bottom = Spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                OnboardingProgress(index, total)
+                Box(Modifier.size(Spacing.heroRing).background(AnbuColors.softGreen, AnbuUiShapes.circle),
+                    contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_schedule), null, Modifier.size(Spacing.heroIcon),
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+                ExactAlarmGuidance()
+            }
+            Column(Modifier.padding(top = Spacing.md, bottom = Spacing.screenMargin),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                AnbuButton(stringResource(R.string.onboarding_continue), onNext)
+                TextButton(onNext, Modifier.fillMaxWidth().heightIn(min = Spacing.touchTarget)) {
+                    Text(stringResource(R.string.onboarding_later), style = AnbuUiTypography.onboardingLater)
+                }
+                Text(stringResource(R.string.onboarding_exact_later_notice), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
 
 /** index is one-based; total is the caller's visible step count. */
 @Composable
