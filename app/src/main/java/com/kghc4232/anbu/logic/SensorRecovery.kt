@@ -8,8 +8,8 @@ fun detectSignalLevel(hasStep: Boolean, hasMotion: Boolean, lockSecure: Boolean,
     else -> SignalLevel.MINIMAL
 }
 
-fun shouldCountScreenOffAsUnlock(lockSecure: Boolean, screenOnDurationMs: Long): Boolean =
-    !lockSecure && screenOnDurationMs >= Params.INSECURE_LOCK_MIN_SCREEN_ON_SEC * 1_000L
+fun shouldCountScreenUse(screenOnDurationMs: Long): Boolean =
+    screenOnDurationMs >= Params.SCREEN_USE_MIN_SEC * 1_000L
 
 fun isRebooted(bootStampNow: Long, lastBootStamp: Long, toleranceMs: Long): Boolean =
     lastBootStamp != 0L && abs(bootStampNow - lastBootStamp) > toleranceMs

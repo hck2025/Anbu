@@ -61,3 +61,38 @@
 - 실기기 확인 1: 감지를 켜고 잠금 해제 또는 충전 케이블 연결·해제 후 마지막 활동(분 단위 표시)이 갱신되는지 확인한다.
 - 실기기 확인 2: 폰을 들고 1~2분 걸은 뒤 홈의 오늘 이동 감지 표시를 확인한다(인정된 이동은 저장 주기까지 기다리지 않고 반영).
 - 실기기 확인 3: 앱을 정상 종료하고 재실행해 기록과 감지 상태가 유지되는지 확인한다(강제 중지는 제외).
+
+## F6 공통 감지·기록 수정 — 2026-11-29
+
+- 기준: origin/main a7aafcd → codex/fix-detect-log. F4 PR #31과 기존 조사 결과를 먼저 확인했다. release 브랜치·변형 전용 파일·스토어 자료와 사용자 작업 파일은 수정하지 않았다.
+- 원인: 화면 사용은 비보안 잠금·60초에 한정됐고, 가속도계가 있으면 양수 걸음도 활동에서 제외됐다. 서비스는 START_NOT_STICKY였다. F4의 메모리 Flow는 정상이며 새로운 상대 시각 갱신에는 분 알림 구독이 필요했다. 제조사 절전이 실기기 서비스 종료 원인인지는 미확인이다.
+- 수정: D-07 공통 15초 화면 사용·별도 이벤트7, 화면 켜짐만 제외·알림 후10초 제외 유지. 양수 걸음은 즉시 활동 인정하되 기존 학습/자동 응답의 이동 중복 방지를 유지한다. 잠금 해제·화면 사용·충전 즉시 저장, 이동 시각 별도 저장·메모리 반영, 보이는 동안 시스템 TIME_TICK으로 상대 시각 갱신, 배터리 설정 목록 안내를 연결했다.
+- 기록: release도 사용자 기록 저장, debug 상세 이동은 음수 type으로 구분하여 사용자 목록에서 제외. 걸음·큰 움직임·인정된 이동 창은 flush당 한 줄. 5분 절대 시각의 기존 방식과 같은 비정확 알람 및 이벤트 경로로 flush하며 Doze/OS의 전달 지연까지 최대5분을 보장하지는 않는다. 정확 알람 방식·권한은 변경하지 않았다.
+- 보관 정리는 앱 시작·서비스 시작·weeklyMaintenance와 기록 삽입 시 적용한다. 전체 삭제는 확인 후 버퍼 flush와 삭제를 같은 수집 mutex 안에서 처리하며 학습 집계는 보존한다. 알림의 진행 중 상태·최근 응답 시각은 보존하여 하루 예산·쿨다운 계산을 유지한다.
+
+| 데이터 | 보관 기간·상한 |
+|---|---|
+| 감지 기록(activity_event) | 28일, 전체 최대5000행(오래된 순 삭제) |
+| 활동 집계(slot_summary) | 90일 |
+| 쉬는 구간(gap_log), 관측 공백(monitoring_gap) | 56일 |
+| 알림 기록(alert_log) | 90일(미해결·최근90일 내 응답 건 보존), 수신자 행은 FK cascade |
+
+- JVM: PASSED, 관련54개(Collector18, Settings6, ActivityDisplay4, ActivityLogPolicy4, AlertLadder6, AuxiliaryRules8, SensorRecovery8). 15초 경계·5초 제외·보안/비보안 공통·알림 직후 제외·즉시 저장·이동 시각·기록 병합·날짜 그룹·보관 경계·쿨다운/하루 예산 보존을 확인했다.
+- assembleDebug / 서명 assembleRelease / checkVariant: PASSED. release 빌드는 lintVitalAnalyzeRelease·lintVitalReportRelease·lintVitalRelease를 제외했다. 기존 checkVariant configuration-cache 직렬화 경고는 캐시만 폐기했으며 종료0이다. lint·androidTest는 요청대로 NOT_RUN이다.
+- API37 한 대: PASSED, debug/서명 release의 홈·기록 화면·20초/5초 화면 입력·깨우기/잠금 해제 입력·dumpsys battery 충전 연결/분리와 기록 저장을 확인했다. 서명 충돌로 표준 debug 설치는 FAILED였고, 기존 앱 데이터 보존을 위해 임시 init script의 별도 .f6qa 패키지를 한 번 빌드해 검증했다. 표준 debug APK는 최종 재생성했다. 임시 코드·캡처·XML은 app/build 안에만 두고 커밋하지 않았다.
+- API37 추가: 두 빌드 모두 ‘종료 → 예’ 후 foreground 서비스 유지. debug QA는 Activity가 없는 상태에서 프로세스 kill 뒤15초 안에 PID 변경·서비스 자동 복구·수신기/센서 재등록 확인. debug 전용 합성 MOTION으로 마지막 이동 즉시 반영과 flush 뒤 이동 한 줄을 확인했다. 실제 센서 걷기·보안 잠금의 USER_PRESENT는 MANUAL_REQUIRED이며 F4의 가속도 주입 조사는 반복하지 않았다.
+- 글꼴1.3배: PASSED, 홈 카드 높이 동일·시각2줄과 기록 화면을 확인 후1.0배로 원복했다. 배터리 시험은 reset했고 별도 QA 서비스만 껐다. 삭제 확인 대화상자는 확인 후 취소해 기존 기록을 보존했다. 선택한 AndroidRuntime 로그에 앱 예외는 없었다.
+- E: allowBackup 최종 false, 기존 fullBackupContent/dataExtractionRules가 모든 저장 영역의 cloud-backup/device-transfer를 제외하므로 변경 불필요. 매니페스트·권한·버전·의존성·Room v2/스키마는 diff 없음.
+- D: 자이로·지자기는 추가하지 않았다. 배터리 비용과 화면 꺼짐 중 미전달 한계가 있고 기존 큰 움직임 트리거가 있어 추가하지 않는다는 사용자 결정을 따랐다.
+- 공식 API 확인: [START_STICKY](https://developer.android.com/reference/android/app/Service#START_STICKY)는 시스템의 재시작 시도와 null intent를 명시하며 강제 중지/OEM 동작까지 보장하지 않는다. [화면 브로드캐스트](https://developer.android.com/reference/android/content/Intent#ACTION_SCREEN_OFF)는 동적 등록 경로를 사용한다. 코드·API37 검증과 실기기 미확인을 구분한다.
+- 실기기 확인 1: 감지ON 후 화면20초/5초 사용·잠금 해제·충전 연결/분리로 홈 시각과 감지 기록을 비교한다.
+- 실기기 확인 2: 폰을 들고1~2분 걸어 마지막 이동 즉시 갱신과5분 목표 flush 기록을 확인한다(OS 배치 지연 가능).
+- 실기기 확인 3: ‘종료 → 예’·재실행 후 감지/기록 유지와 제조사 배터리 제한 해제 후 장시간 생존을 확인한다.
+
+### F6 CI lint 수정 — 2026-11-29
+
+- PR #33의 Android CI job 141033556023은 `ActivityLogScreen.kt`의 `LocalContextGetResourceValueCall` 오류로 `lintDebug`에서 실패했다. 하트비트가 없을 때의 문자열 조회를 `context.getString`에서 Compose의 `stringResource`로 변경했다. 리소스·화면 문구·감지 동작은 그대로다.
+- testDebugUnitTest: PASSED, XML 20개/테스트131개/실패0/오류0. lintDebug: PASSED, 해당 오류0건, 남은 lint 항목51개는 모두 warning 등급이다.
+- assembleDebug / assembleRelease / checkVariant: PASSED. 이번에는 release의 lintVital 작업도 생략하지 않았으며 소스·병합 매니페스트·의존 라이브러리·APK 권한 가드를 모두 통과했다.
+- checkVariant의 configuration-cache 직렬화 경고는 재현됐지만 캐시를 폐기하고 종료0으로 완료했다. 빌드 실패 원인과 무관한 기존 경고이므로 이번 수정에 섞지 않았다.
+- androidTest·실기기 시험: MANUAL_REQUIRED, 이번 문자열 조회 수정에서는 재실행하지 않았다. F6의 기존 실기기 확인 항목은 위와 같다.

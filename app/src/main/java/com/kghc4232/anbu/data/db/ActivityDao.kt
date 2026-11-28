@@ -20,7 +20,15 @@ interface ActivityDao {
     @Query("SELECT * FROM alert_recipient WHERE retryAt <= :now AND result = 1 AND attempts < 2 ORDER BY retryAt") suspend fun dueRecipients(now: Long): List<AlertRecipient>
     @Query("SELECT MIN(retryAt) FROM alert_recipient WHERE result = 1 AND attempts < 2") suspend fun nextRecipientRetry(): Long?
     @Query("UPDATE alert_recipient SET retryAt = NULL WHERE retryAt IS NOT NULL") suspend fun cancelRecipientRetries(): Int
-    @Insert suspend fun insertEvent(e: ActivityEvent): Long          // LOG_RAW_EVENTS 빌드에서만 호출
+    @Insert suspend fun insertEvent(e: ActivityEvent): Long
+    @Query("SELECT * FROM activity_event WHERE type IN (1, 2, 4, 5, 6, 7) ORDER BY ts DESC, id DESC LIMIT 5000")
+    fun observeActivityEvents(): kotlinx.coroutines.flow.Flow<List<ActivityEvent>>
+    @Query("DELETE FROM activity_event") suspend fun clearActivityEvents(): Int
+    @Query("DELETE FROM activity_event WHERE id IN (SELECT id FROM activity_event ORDER BY ts DESC, id DESC LIMIT -1 OFFSET :keep)")
+    suspend fun trimActivityEvents(keep: Int): Int
+    @Query("SELECT id, triggeredAt, resolvedAt FROM alert_log WHERE triggeredAt < :ts")
+    suspend fun alertRetentionEntries(ts: Long): List<com.kghc4232.anbu.logic.AlertRetentionEntry>
+    @Query("DELETE FROM alert_log WHERE id IN (:ids)") suspend fun deleteAlerts(ids: List<Long>): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSlotIfAbsent(s: SlotSummary): Long
