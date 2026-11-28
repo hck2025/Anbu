@@ -19,6 +19,16 @@ import kotlinx.coroutines.flow.collect
 
 class AnbuApplication : Application() {
     val container by lazy { AppContainer(this) }
+    override fun onCreate() {
+        super.onCreate()
+        container.recoveryScope.launch {
+            try {
+                RecoveryWorkScheduler.ensureWeekly(this@AnbuApplication)
+                container.activityLogs.weeklyMaintenance()
+            } catch (cancelled: CancellationException) { throw cancelled }
+              catch (_: Exception) { /* Retry on service start and scheduled maintenance. */ }
+        }
+    }
 }
 
 class AppContainer(context: Context) {
@@ -26,7 +36,8 @@ class AppContainer(context: Context) {
     val clock: Clock = object : Clock { override fun nowMillis() = System.currentTimeMillis() }
     val settings = SettingsRepository.from(context)
     val database = AppDatabase.getInstance(context)
-    val collectorStore = RoomCollectorStore(database, settings) { alertAt, at -> responses.passiveWithinCollectorLock(alertAt, at) }
+    val activityLogs = com.kghc4232.anbu.data.ActivityLogRepository(database, clock)
+    val collectorStore = RoomCollectorStore(database, settings, activityLogs) { alertAt, at -> responses.passiveWithinCollectorLock(alertAt, at) }
     val monitoringMutex = Mutex()
     val alive = ServiceAliveTracker()
     val recoveryScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

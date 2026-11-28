@@ -30,6 +30,7 @@ private object Keys {
     val pausedUntilTs = longPreferencesKey("pausedUntilTs")
     val monitoringEnabled = booleanPreferencesKey("monitoringEnabled")
     val lastActivityTs = longPreferencesKey("lastActivityTs")
+    val lastMovementTs = longPreferencesKey("lastMovementTs")
     val lastStepRaw = intPreferencesKey("lastStepRaw")
     val lastBootStamp = longPreferencesKey("lastBootStamp")
     val onboardingCompleted = booleanPreferencesKey("onboardingCompleted")
@@ -88,6 +89,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             pausedUntilTs = preferences[Keys.pausedUntilTs] ?: 0L,
             monitoringEnabled = preferences[Keys.monitoringEnabled] ?: false,
             lastActivityTs = preferences[Keys.lastActivityTs] ?: 0L,
+            lastMovementTs = preferences[Keys.lastMovementTs] ?: 0L,
             lastStepRaw = preferences[Keys.lastStepRaw] ?: -1,
             lastBootStamp = preferences[Keys.lastBootStamp] ?: 0L,
             onboardingCompleted = preferences[Keys.onboardingCompleted] ?: false,
@@ -112,6 +114,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     val pausedUntilTs: Flow<Long> = settings.map { it.pausedUntilTs }.distinctUntilChanged()
     val monitoringEnabled: Flow<Boolean> = settings.map { it.monitoringEnabled }.distinctUntilChanged()
     val lastActivityTs: Flow<Long> = settings.map { it.lastActivityTs }.distinctUntilChanged()
+    suspend fun setLastMovementTs(at: Long) { dataStore.edit { it[Keys.lastMovementTs] = at } }
     val lastStepRaw: Flow<Int> = settings.map { it.lastStepRaw }.distinctUntilChanged()
     val lastBootStamp: Flow<Long> = settings.map { it.lastBootStamp }.distinctUntilChanged()
     val onboardingCompleted: Flow<Boolean> = settings.map { it.onboardingCompleted }.distinctUntilChanged()

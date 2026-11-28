@@ -39,6 +39,7 @@ import com.kghc4232.anbu.ui.theme.Spacing
 import com.kghc4232.anbu.ui.screens.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.util.Date
 
 object AnbuRoutes {
@@ -51,6 +52,7 @@ object AnbuRoutes {
     const val GuardianOnboarding = "onboarding/guardian"
     const val ExactAlarmOnboarding = "onboarding/exact-alarm"
     const val Detection = "settings/detection"
+    const val ActivityLog = "settings/activity-log"
     fun onboarding(step: OnboardingStep) = "onboarding/${step.name}"
     fun checkIn(id: Long) = "checkin/$id"
 }
@@ -80,6 +82,7 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
     var notifications by remember { mutableStateOf(hasNotifications()) }
     var stepsAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 29 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) }
     val owner = LocalLifecycleOwner.current
+    val visibleNow = rememberVisibleTime(container.clock)
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) {
             notifications = hasNotifications()
@@ -89,6 +92,7 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     fun startMonitoring() { scope.launch {
+        if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
         if (!hasNotifications()) { snack.showSnackbar(notificationNeeded); return@launch }
         if (repository.settings.first().guardians.isEmpty()) {
             navController.navigate(AnbuRoutes.GuardianOnboarding); return@launch
@@ -123,11 +127,6 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
         @Suppress("UNCHECKED_CAST") override fun <T: ViewModel> create(modelClass: Class<T>): T = HomeViewModel(container) as T
     })
     val homeState by home.state.collectAsState()
-    DisposableEffect(owner, home) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) home.refreshTime() }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
     val initial = remember { startDestination ?: if (persisted.onboardingCompleted) AnbuRoutes.Home else AnbuRoutes.Welcome }
     LaunchedEffect(requestedAlertId) { requestedAlertId?.takeIf { it > 0 }?.let { navController.navigate(AnbuRoutes.checkIn(it)) { launchSingleTop = true } } }
     LaunchedEffect(homeState.openAlert?.id, persisted.onboardingCompleted) {
@@ -167,9 +166,15 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                     HomePhase.INTERRUPTED -> HomeUiState.Interrupted
                     HomePhase.RUNNING -> HomeUiState.Normal(
                         if (maxOf(snapshot.live.lastActivity, snapshot.settings.lastActivityTs) > 0)
-                            android.text.format.DateFormat.getTimeFormat(context).format(Date(maxOf(snapshot.live.lastActivity, snapshot.settings.lastActivityTs)))
+                            stringResource(R.string.activity_relative_time,
+                                minutesAgo(maxOf(snapshot.live.lastActivity, snapshot.settings.lastActivityTs), visibleNow),
+                                android.text.format.DateFormat.getTimeFormat(context).format(Date(maxOf(snapshot.live.lastActivity, snapshot.settings.lastActivityTs))))
                         else stringResource(R.string.home_unavailable),
-                        stringResource(if (snapshot.movementUnits > 0) R.string.home_movement_seen else R.string.home_movement_none))
+                        if (maxOf(snapshot.live.lastMovement, snapshot.settings.lastMovementTs) > 0)
+                            stringResource(R.string.activity_relative_time,
+                                minutesAgo(maxOf(snapshot.live.lastMovement, snapshot.settings.lastMovementTs), visibleNow),
+                                android.text.format.DateFormat.getTimeFormat(context).format(Date(maxOf(snapshot.live.lastMovement, snapshot.settings.lastMovementTs))))
+                        else stringResource(R.string.home_movement_none))
                 }
                 HomeScreen(state, { enabled -> if (enabled) {
                     if (hasNotifications()) startMonitoring() else { pendingEnable = true; askNotifications() }
@@ -209,11 +214,27 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                     signalLevel = SettingsSignalLevel.valueOf(persisted.signalLevel.name), versionName = BuildConfig.VERSION_NAME),
                     ::close, { guardians=persisted.guardians.ifEmpty { listOf(Guardian()) }; attempted=false; navController.navigate(AnbuRoutes.Guardian) },
                     { threshold=persisted.baseThresholdMin; sleepStart=persisted.sleepStartMin; sleepEnd=persisted.sleepEndMin; wait=persisted.waitMinutes; navController.navigate(AnbuRoutes.Detection) },
-                    ::askNotifications, { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) },
+                    ::askNotifications, {
+                        try { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                        catch (_: android.content.ActivityNotFoundException) { scope.launch { snack.showSnackbar(startFailed) } }
+                    },
                     ::unavailable, { scope.launch { snack.showSnackbar(BuildConfig.VERSION_NAME) } },
                     onStepPermission = { if (Build.VERSION.SDK_INT >= 29) optionalSteps.launch(Manifest.permission.ACTIVITY_RECOGNITION) },
                     variantSteps = variantSettings,
-                    onVariantStep = { navController.navigate("variant/settings/$it") })
+                    onVariantStep = { navController.navigate("variant/settings/$it") },
+                    onActivityLog = { navController.navigate(AnbuRoutes.ActivityLog) })
+            }
+            composable(AnbuRoutes.ActivityLog) {
+                val events by container.activityLogs.events.collectAsState(initial = emptyList())
+                ActivityLogScreen(events,
+                    detectionServiceRunning(homeState.live.running && persisted.monitoringEnabled, persisted.lastHeartbeatTs, visibleNow),
+                    persisted.lastHeartbeatTs, ::startMonitoring, {
+                        scope.launch { container.monitoringMutex.withLock {
+                            // Flush buffered movement before deleting so cleared rows cannot reappear.
+                            container.collectorHeartbeat?.invoke(false)
+                            container.activityLogs.clear()
+                        } }
+                    }, ::close)
             }
             listOf(AnbuRoutes.Guardian, AnbuRoutes.GuardianOnboarding).forEach { route -> composable(route) {
                 MultiGuardianScreen(guardians, { guardians = it }, attempted, route == AnbuRoutes.GuardianOnboarding,

@@ -32,16 +32,11 @@ class CheckInViewModel(alerts: Flow<AlertLog?>, private val clock: Clock,
 }
 
 data class HomeSnapshot(val settings: SettingsSnapshot = SettingsSnapshot(), val live: CollectorState = CollectorState(),
-    val movementUnits: Int = 0, val openAlert: AlertLog? = null)
+    val openAlert: AlertLog? = null)
 
 class HomeViewModel(container: AppContainer) : ViewModel() {
-    private val clock = container.clock
-    private val currentDay = MutableStateFlow(dayKey(clock.nowMillis(), ZoneId.systemDefault()))
-    fun refreshTime() { currentDay.value = dayKey(clock.nowMillis(), ZoneId.systemDefault()) }
     val state = combine(container.settings.settings, container.collectorState,
-        container.database.activityDao().observeSlots(), container.database.activityDao().observeOpenAlert(), currentDay) { saved, live, slots, open, _ ->
-        val today = dayKey(container.clock.nowMillis(), ZoneId.systemDefault())
-        HomeSnapshot(saved, live, displayedMovementUnits(slots.filter { it.dayKey == today }.sumOf { it.stepSum },
-            today, live.movementDay, live.movementUnits, live.running), open)
+        container.database.activityDao().observeOpenAlert()) { saved, live, open ->
+        HomeSnapshot(saved, live, open)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeSnapshot())
 }
