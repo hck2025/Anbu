@@ -154,4 +154,10 @@
     <string name="exit_confirmation_message">안부 감지가 켜져 있으면 앱을 닫아도 계속 동작해요.</string>
     <string name="exit_yes">예</string>
     <string name="exit_no">아니오</string>
+    <string name="exact_alarm_title">정확한 알람 허용</string>
+    <string name="exact_alarm_description">허용하면 안부 확인 알림을 더 정확한 시각에 받을 수 있어요.</string>
+    <string name="exact_alarm_allowed">허용됨</string>
+    <string name="exact_alarm_needed">필요함</string>
+    <string name="exact_alarm_open">정확한 알람 설정 열기</string>
+    <string name="settings_open_failed">설정 화면을 열 수 없어요. 휴대폰 설정에서 직접 확인해 주세요.</string>
 </resources>

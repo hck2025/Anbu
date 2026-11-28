@@ -64,6 +64,7 @@ fun SettingsMainScreen(
             SettingsSignalLevel.MINIMAL -> R.string.settings_signal_low
         }
         SettingsRow(R.drawable.ic_sensors, stringResource(R.string.settings_accuracy), stringResource(signal), null)
+        com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         SectionTitle(stringResource(R.string.settings_permissions))
         SettingsCard {
             PermissionRow(stringResource(R.string.welcome_steps_label), state.stepsAllowed, onStepPermission)
@@ -75,7 +76,6 @@ fun SettingsMainScreen(
         variantSteps.forEach { step ->
             AnbuButton(stringResource(R.string.variant_settings_action), { onVariantStep(step.id) })
         }
-        com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         if (state.needsBatteryExemption) SettingsCard {
             SettingsNote(R.drawable.ic_battery_alert, stringResource(R.string.settings_battery_title))
             Text(stringResource(R.string.settings_battery_hint), style = MaterialTheme.typography.bodyMedium)
