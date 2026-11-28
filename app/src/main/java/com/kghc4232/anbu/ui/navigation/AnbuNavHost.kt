@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.*
@@ -184,7 +185,9 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
             }
             composable(AnbuRoutes.Welcome) {
                 val items = defaultWelcomeItems().filterIndexed { index, _ ->
-                    (index == 0 && OnboardingStep.STEPS in setup) || (index == 1 && OnboardingStep.NOTIFICATION in setup) || index == 2 }
+                    (index == 0 && OnboardingStep.STEPS in setup) || (index == 1 && OnboardingStep.NOTIFICATION in setup) || index == 2 } +
+                    WelcomeItem(painterResource(R.drawable.ic_schedule), stringResource(R.string.exact_alarm_title),
+                        stringResource(R.string.exact_alarm_description))
                 WelcomeScreen(items, { navController.navigate(setup.firstOrNull()?.let(AnbuRoutes::onboarding) ?: AnbuRoutes.GuardianOnboarding) })
             }
             composable(AnbuRoutes.Onboarding, arguments = listOf(navArgument("step") { type = NavType.StringType })) { entry ->
