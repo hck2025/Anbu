@@ -100,9 +100,9 @@ class CollectorEngine(
             SignalType.SCREEN_OFF -> {
                 val start = screenOnAt
                 val lastAlert = store.openAlertTime()
-                if (start != null && shouldCountScreenOffAsUnlock(settings.lockSecure, at - start) &&
+                if (start != null && shouldCountScreenUse(at - start) &&
                     (lastAlert == null || start - lastAlert >= Params.IGNORE_AFTER_ALERT_SEC * 1000L)) {
-                    activity(SignalType.UNLOCK, 0, at)
+                    activity(SignalType.SCREEN_USE, 0, at)
                 }
                 screenOnAt = null
                 flush(at)
@@ -115,7 +115,7 @@ class CollectorEngine(
                 lastBoot = bootStamp
                 if (delta > 0) {
                     state = state.copy(stepIncreases = state.stepIncreases + delta)
-                    if (!accelerometer) activity(type, delta * MovementPolicy.UNITS_PER_STEP, at, evidenceStart)
+                    activity(type, delta * MovementPolicy.UNITS_PER_STEP, at, evidenceStart)
                 }
                 // Baselines must also survive an event-driven flush without any positive steps.
                 if (at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
@@ -150,8 +150,9 @@ class CollectorEngine(
         val alertAt = store.openAlertTime()
         if (alertAt != passiveAlertAt) { passiveAlertAt = alertAt; passiveUnits = 0 }
         if (alertAt != null && evidenceStart >= alertAt) {
-            if (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW)) passiveUnits += value
-            if (isPassiveConfirm(type, passiveUnits)) store.confirmPassive(alertAt, at)
+            // Retain D-22's single source of movement units for learning/automatic responses.
+            if (type == SignalType.MOTION_WINDOW || (type == SignalType.STEP_DELTA && !accelerometer)) passiveUnits += value
+            if ((type != SignalType.STEP_DELTA || !accelerometer) && isPassiveConfirm(type, passiveUnits)) store.confirmPassive(alertAt, at)
         }
         val from = state.lastActivity
         val gap = ((at - from) / 60_000L).toInt() -
@@ -164,6 +165,7 @@ class CollectorEngine(
         if (recordRawEvents) {
             val eventType = when (type) {
                 SignalType.UNLOCK -> EventType.UNLOCK
+                SignalType.SCREEN_USE -> EventType.SCREEN_USE
                 SignalType.MOTION -> EventType.MOTION
                 SignalType.CHARGE_ON -> EventType.CHARGE_ON
                 SignalType.CHARGE_OFF -> EventType.CHARGE_OFF
@@ -178,14 +180,15 @@ class CollectorEngine(
             state = state.copy(movementDay = key.first, movementUnits = store.movementUnits(key.first) +
                 slots.values.filter { it.dayKey == key.first }.sumOf { it.stepSum })
         }
-        val movement = if (type in setOf(SignalType.STEP_DELTA, SignalType.MOTION_WINDOW)) value else 0
+        val movement = if (type == SignalType.MOTION_WINDOW || (type == SignalType.STEP_DELTA && !accelerometer)) value else 0
         val previous = slots[key] ?: SlotSummary(key.first, key.second, dayTypeOf(at, liveZone()).ordinal, 0, 0)
         slots[key] = previous.copy(eventCount = previous.eventCount + 1,
             stepSum = previous.stepSum + movement)
         state = state.copy(lastActivity = at, bufferedEvents = state.bufferedEvents + 1,
             movementUnits = state.movementUnits + movement)
+        publish(state)
         updateDeadline()
-        if (type in setOf(SignalType.UNLOCK, SignalType.CHARGE_ON, SignalType.CHARGE_OFF) ||
+        if (type in setOf(SignalType.UNLOCK, SignalType.SCREEN_USE, SignalType.CHARGE_ON, SignalType.CHARGE_OFF) ||
             at - lastFlush >= Params.STEP_FLUSH_INTERVAL_MIN * 60_000L) flush(at)
     }
 

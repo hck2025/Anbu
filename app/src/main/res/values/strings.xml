@@ -1,4 +1,5 @@
 <resources>
+    <string name="activity_relative_time">%1$d분 전\n%2$s</string>
     <string name="app_name">안부지킴이</string>
     <string name="collector_channel">활동 감지 서비스</string>
     <string name="collector_notification_title">안부 감지 신호를 확인하고 있어요</string>
@@ -76,9 +77,9 @@
     <string name="settings_permissions">권한 상태</string>
     <string name="settings_allowed">허용됨</string>
     <string name="settings_denied">허용 안 됨</string>
-    <string name="settings_battery_title">배터리 최적화 해제 필요</string>
-    <string name="settings_battery_hint">앱이 꺼지면 안부 감지가 멈출 수 있어요</string>
-    <string name="settings_battery_action">해제하러 가기</string>
+    <string name="settings_battery_title">배터리 사용 제한 안내</string>
+    <string name="settings_battery_hint">제조사마다 메뉴 이름이 달라요. 배터리 설정에서 안부지킴이를 \'제한 없음\' 또는 절전 예외로 지정해 주세요</string>
+    <string name="settings_battery_action">배터리 사용 제한 안내</string>
     <string name="settings_information">정보</string>
     <string name="settings_privacy">개인정보 처리방침</string>
     <string name="settings_app_info">앱 정보</string>

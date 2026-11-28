@@ -14,6 +14,7 @@ data class ActivityEvent(
 object EventType {
     const val STEP_DELTA = 1; const val UNLOCK = 2; const val SCREEN_ON = 3
     const val CHARGE_ON = 4;  const val CHARGE_OFF = 5; const val MOTION = 6
+    const val SCREEN_USE = 7
 }
 
 // 30분 슬롯 집계: 그래프 및 확장용. 90일 보관

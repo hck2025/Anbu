@@ -42,13 +42,12 @@ class SensorRecoveryTest {
         }
     }
 
-    @Test fun ut07_insecureScreenOnBoundary() {
-        assertFalse(shouldCountScreenOffAsUnlock(false, 59_999))
-        assertTrue(shouldCountScreenOffAsUnlock(false, 60_000))
-        assertTrue(shouldCountScreenOffAsUnlock(false, 60_001))
-        assertFalse(shouldCountScreenOffAsUnlock(true, 59_999))
-        assertFalse(shouldCountScreenOffAsUnlock(true, 60_000))
-        assertFalse(shouldCountScreenOffAsUnlock(true, 600_000))
+    @Test fun ut07_screenUseFifteenSecondBoundaryForEveryLockType() {
+        assertFalse(shouldCountScreenUse(-1))
+        assertFalse(shouldCountScreenUse(5_000))
+        assertFalse(shouldCountScreenUse(14_999))
+        assertTrue(shouldCountScreenUse(15_000))
+        assertTrue(shouldCountScreenUse(20_000))
     }
 
     @Test fun ut08_firstRunNormalBoundaryAndClockChange() {

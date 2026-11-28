@@ -5,6 +5,7 @@ import android.app.Service
 import android.content.*
 import android.os.IBinder
 import android.os.SystemClock
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.BuildConfig
@@ -63,6 +64,10 @@ class CollectorService : Service() {
             scope.launch {
                 var initialized = false
                 try {
+                    if (intent == null && !container.collectorStore.settings().monitoringEnabled) {
+                        stopSelf()
+                        return@launch
+                    }
                     container.settings.setMonitoringEnabled(true)
                     container.recovery.recover(RecoveryTrigger.SERVICE_START)
                     container.monitoringMutex.withLock {
@@ -87,6 +92,7 @@ class CollectorService : Service() {
                             }
                             ContextCompat.registerReceiver(this@CollectorService, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                             receiverRegistered = true
+                            if (getSystemService(PowerManager::class.java).isInteractive) enqueue(SignalType.SCREEN_ON)
                         }
                     }
                     RecoveryWorkScheduler.ensure(this@CollectorService)
@@ -136,7 +142,7 @@ class CollectorService : Service() {
             ACTION_TEST_ACTIVITY -> enqueue(SignalType.MOTION)
             ACTION_FLUSH -> signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_FLUSH))
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun enqueue(type: SignalType, value: Int = 0) {

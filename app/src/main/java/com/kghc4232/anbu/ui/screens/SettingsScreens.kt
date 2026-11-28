@@ -91,7 +91,7 @@ fun SettingsMainScreen(
         variantSteps.forEach { step ->
             AnbuButton(stringResource(R.string.variant_settings_action), { onVariantStep(step.id) })
         }
-        if (state.needsBatteryExemption) SettingsCard {
+        SettingsCard {
             SettingsNote(R.drawable.ic_battery_alert, stringResource(R.string.settings_battery_title))
             Text(stringResource(R.string.settings_battery_hint), style = MaterialTheme.typography.bodyMedium)
             AnbuButton(stringResource(R.string.settings_battery_action), onBattery, style = AnbuButtonStyle.Outlined)

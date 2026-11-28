@@ -23,7 +23,7 @@ class CollectorEngineTest {
         configured.stop()
         assertEquals(activity,store.snapshot.lastActivityTs)
     }
-    @Test fun autoResolvedGapRemainsExcludedFromLearningAndSecureScreenOffIsNotUnlock() = runTest {
+    @Test fun secureScreenUseDoesNotConfirmAndAlertGapRemainsExcludedFromLearning() = runTest {
         val clock=FakeClock(); val store=FakeStore(SettingsSnapshot(lastActivityTs=clock.now-180*60_000L,sleepStartMin=0,sleepEndMin=0))
         val engine=engine(store,clock); engine.start(false,true,true)
         store.alertAt=clock.now-20_000
@@ -142,7 +142,7 @@ class CollectorEngineTest {
         engine.signal(SignalType.MOTION_WINDOW)
         assertEquals(40, live.movementUnits)
         assertEquals(30, store.slots.sumOf { it.stepSum })
-        assertEquals(1, live.bufferedEvents)
+        assertEquals(2, live.bufferedEvents)
         engine.flush()
         assertEquals(40, live.movementUnits)
         assertEquals(40, store.slots.sumOf { it.stepSum })
@@ -172,13 +172,13 @@ class CollectorEngineTest {
         engine.start(false, false, false)
         assertEquals(SignalLevel.MINIMAL, store.snapshot.signalLevel)
         engine.signal(SignalType.SCREEN_ON)
-        clock.now += 59_000
+        clock.now += 5_000
         engine.signal(SignalType.SCREEN_OFF)
         assertTrue(store.events.isEmpty())
         engine.signal(SignalType.SCREEN_ON)
-        clock.now += 60_000
+        clock.now += 20_000
         engine.signal(SignalType.SCREEN_OFF)
-        assertEquals(EventType.UNLOCK, store.events.single().type)
+        assertEquals(EventType.SCREEN_USE, store.events.single().type)
         assertEquals(clock.now, store.snapshot.lastActivityTs)
         assertEquals(1, store.slots.sumOf { it.eventCount })
     }

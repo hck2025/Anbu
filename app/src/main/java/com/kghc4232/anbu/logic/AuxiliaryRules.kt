@@ -9,7 +9,7 @@ fun applyFeedback(current: Int): Int = minOf(current + Params.FEEDBACK_STEP_MIN,
 fun decayFeedback(current: Int): Int = (current - Params.FEEDBACK_DECAY_PER_WEEK_MIN).coerceAtLeast(0)
 
 fun isActivity(type: SignalType, value: Int): Boolean = when (type) {
-    SignalType.UNLOCK, SignalType.MOTION, SignalType.CHARGE_ON, SignalType.CHARGE_OFF -> true
+    SignalType.UNLOCK, SignalType.SCREEN_USE, SignalType.MOTION, SignalType.CHARGE_ON, SignalType.CHARGE_OFF -> true
     SignalType.STEP_DELTA, SignalType.MOTION_WINDOW -> value > 0
     else -> false
 }
