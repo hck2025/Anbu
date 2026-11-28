@@ -125,11 +125,6 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
         @Suppress("UNCHECKED_CAST") override fun <T: ViewModel> create(modelClass: Class<T>): T = HomeViewModel(container) as T
     })
     val homeState by home.state.collectAsState()
-    DisposableEffect(owner, home) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) home.refreshTime() }
-        owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
-    }
     val initial = remember { startDestination ?: if (persisted.onboardingCompleted) AnbuRoutes.Home else AnbuRoutes.Welcome }
     LaunchedEffect(requestedAlertId) { requestedAlertId?.takeIf { it > 0 }?.let { navController.navigate(AnbuRoutes.checkIn(it)) { launchSingleTop = true } } }
     LaunchedEffect(homeState.openAlert?.id, persisted.onboardingCompleted) {
@@ -173,7 +168,11 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                                 minutesAgo(maxOf(snapshot.live.lastActivity, snapshot.settings.lastActivityTs), visibleNow),
                                 android.text.format.DateFormat.getTimeFormat(context).format(Date(maxOf(snapshot.live.lastActivity, snapshot.settings.lastActivityTs))))
                         else stringResource(R.string.home_unavailable),
-                        stringResource(if (snapshot.movementUnits > 0) R.string.home_movement_seen else R.string.home_movement_none))
+                        if (maxOf(snapshot.live.lastMovement, snapshot.settings.lastMovementTs) > 0)
+                            stringResource(R.string.activity_relative_time,
+                                minutesAgo(maxOf(snapshot.live.lastMovement, snapshot.settings.lastMovementTs), visibleNow),
+                                android.text.format.DateFormat.getTimeFormat(context).format(Date(maxOf(snapshot.live.lastMovement, snapshot.settings.lastMovementTs))))
+                        else stringResource(R.string.home_movement_none))
                 }
                 HomeScreen(state, { enabled -> if (enabled) {
                     if (hasNotifications()) startMonitoring() else { pendingEnable = true; askNotifications() }

@@ -19,6 +19,7 @@ data class SettingsSnapshot(
     val pausedUntilTs: Long = 0L,
     val monitoringEnabled: Boolean = false,
     val lastActivityTs: Long = 0L,
+    val lastMovementTs: Long = 0L,
     val lastStepRaw: Int = -1,
     val lastBootStamp: Long = 0L,
     val onboardingCompleted: Boolean = false,

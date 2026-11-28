@@ -102,6 +102,7 @@ class CollectorEngineTest {
         override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
             snapshot = snapshot.copy(lastActivityTs = activity, lastStepRaw = raw, lastBootStamp = boot, lastHeartbeatTs = heartbeat)
         }
+        override suspend fun saveMovement(at: Long) { snapshot = snapshot.copy(lastMovementTs = at) }
         override suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean) { snapshot = snapshot.copy(signalLevel = level, lockSecure = lockSecure) }
         override suspend fun insertEvent(event: ActivityEvent) { events += event }
         override suspend fun insertGap(gap: GapLog) { gaps += gap }
@@ -113,6 +114,30 @@ class CollectorEngineTest {
     }
     private fun engine(store: FakeStore, clock: FakeClock, raw: Boolean = true) = CollectorEngine(
         store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), raw, {})
+
+    @Test fun movementTimestampUpdatesImmediatelyWithoutWaitingForLearningFlush() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); var live = CollectorState()
+        val engine = CollectorEngine(store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), false, { live = it })
+        engine.start(true, true, true, true)
+        engine.signal(SignalType.STEP_DELTA, 100)
+        assertEquals(0L, store.snapshot.lastMovementTs)
+        clock.now += 1_000
+        engine.signal(SignalType.STEP_DELTA, 101)
+        assertEquals(clock.now, live.lastActivity)
+        assertEquals(clock.now, live.lastMovement)
+        assertEquals(clock.now, store.snapshot.lastMovementTs)
+        assertTrue(store.slots.isEmpty())
+        clock.now += 1_000
+        engine.signal(SignalType.MOTION)
+        val movementAt = clock.now
+        assertEquals(movementAt, store.snapshot.lastMovementTs)
+        clock.now += 1_000
+        engine.signal(SignalType.CHARGE_ON)
+        assertEquals(movementAt, store.snapshot.lastMovementTs)
+        val restarted = engine(store, clock, false)
+        restarted.start(true, true, true, true)
+        assertEquals(movementAt, store.snapshot.lastMovementTs)
+    }
 
     @Test fun rareActivitiesPersistImmediatelyInDebugAndRelease() = runTest {
         for (raw in listOf(true, false)) {

@@ -21,7 +21,7 @@
     <string name="home_paused_pill">%1$s에 다시 시작해요</string>
     <string name="home_interrupted_pill">아래 스위치를 켜서 다시 시작해 주세요</string>
     <string name="home_last_activity">마지막 활동</string>
-    <string name="home_steps">오늘 이동 감지</string>
+    <string name="home_steps">마지막 이동 감지</string>
     <string name="home_unavailable">—</string>
     <string name="home_monitoring">안부 감지</string>
     <string name="home_enabled">켜짐</string>

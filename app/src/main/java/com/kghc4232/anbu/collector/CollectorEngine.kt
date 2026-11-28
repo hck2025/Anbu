@@ -11,6 +11,7 @@ import java.time.ZoneId
 interface CollectorStore {
     suspend fun settings(): SettingsSnapshot
     suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long)
+    suspend fun saveMovement(at: Long)
     suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean)
     suspend fun insertEvent(event: ActivityEvent)
     suspend fun insertGap(gap: GapLog)
@@ -40,6 +41,7 @@ data class CollectorState(
     val level: SignalLevel = SignalLevel.MINIMAL,
     val lastSignal: SignalType? = null,
     val lastActivity: Long = 0,
+    val lastMovement: Long = 0,
     val thresholdMinutes: Int = 360,
     val deadline: Long = 0,
     val bufferedEvents: Int = 0,
@@ -85,6 +87,7 @@ class CollectorEngine(
         settings = settings.copy(lockSecure = lockSecure)
         store.saveLevel(level, lockSecure)
         state = state.copy(running = true, level = level,
+            lastMovement = settings.lastMovementTs,
             lastActivity = settings.lastActivityTs.takeIf { it > 0 } ?: lastFlush,
             thresholdMinutes = computeThreshold(settings.baseThresholdMin, emptyList(), 0, level).minutes,
             storedEvents = store.rawEventCount(),
@@ -147,6 +150,12 @@ class CollectorEngine(
 
     private suspend fun activity(type: SignalType, value: Int, at: Long, evidenceStart: Long = at) {
         if (!isActivity(type, value)) return
+        val from = state.lastActivity
+        // Publish before database work; persist movement independently of the learning buffer.
+        val movementDetected = isMovement(type, value)
+        state = state.copy(lastActivity = at, lastMovement = if (movementDetected) at else state.lastMovement)
+        publish(state)
+        if (movementDetected) store.saveMovement(at)
         val alertAt = store.openAlertTime()
         if (alertAt != passiveAlertAt) { passiveAlertAt = alertAt; passiveUnits = 0 }
         if (alertAt != null && evidenceStart >= alertAt) {
@@ -154,7 +163,6 @@ class CollectorEngine(
             if (type == SignalType.MOTION_WINDOW || (type == SignalType.STEP_DELTA && !accelerometer)) passiveUnits += value
             if ((type != SignalType.STEP_DELTA || !accelerometer) && isPassiveConfirm(type, passiveUnits)) store.confirmPassive(alertAt, at)
         }
-        val from = state.lastActivity
         val gap = ((at - from) / 60_000L).toInt() -
             sleepOverlapMinutes(from, at, settings.sleepStartMin, settings.sleepEndMin, liveZone())
         if (at > from && gap >= Params.MIN_GAP_LOG_MIN) {

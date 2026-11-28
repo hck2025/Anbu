@@ -16,6 +16,7 @@ class RoomCollectorStore(private val db: AppDatabase, private val settings: Sett
         .filter { it.dayKey == day }.sumOf { it.stepSum }
     override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) =
         settings.saveCollectorState(activity, raw, boot, heartbeat)
+    override suspend fun saveMovement(at: Long) = settings.setLastMovementTs(at)
     override suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean) {
         settings.setSignalLevel(level)
         settings.setLockSecure(lockSecure)
