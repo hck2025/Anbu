@@ -152,9 +152,9 @@ fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController
                     title = { Text(stringResource(R.string.exit_confirmation_title)) },
                     text = { Text(stringResource(R.string.exit_confirmation_message), style = MaterialTheme.typography.bodyMedium) },
                     confirmButton = {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            AnbuButton(stringResource(R.string.exit_yes), { confirmExit = false; onExit() })
-                            AnbuButton(stringResource(R.string.exit_no), { confirmExit = false }, style = AnbuButtonStyle.Outlined)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            AnbuButton(stringResource(R.string.exit_yes), { confirmExit = false; onExit() }, Modifier.weight(1f))
+                            AnbuButton(stringResource(R.string.exit_no), { confirmExit = false }, Modifier.weight(1f), style = AnbuButtonStyle.Outlined)
                         }
                     }
                 )
