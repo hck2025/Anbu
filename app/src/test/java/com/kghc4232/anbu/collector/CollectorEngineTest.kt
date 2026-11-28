@@ -23,7 +23,7 @@ class CollectorEngineTest {
         configured.stop()
         assertEquals(activity,store.snapshot.lastActivityTs)
     }
-    @Test fun autoResolvedGapRemainsExcludedFromLearningAndSecureScreenOffIsNotUnlock() = runTest {
+    @Test fun secureScreenUseDoesNotConfirmAndAlertGapRemainsExcludedFromLearning() = runTest {
         val clock=FakeClock(); val store=FakeStore(SettingsSnapshot(lastActivityTs=clock.now-180*60_000L,sleepStartMin=0,sleepEndMin=0))
         val engine=engine(store,clock); engine.start(false,true,true)
         store.alertAt=clock.now-20_000
@@ -102,6 +102,7 @@ class CollectorEngineTest {
         override suspend fun saveState(activity: Long, raw: Int, boot: Long, heartbeat: Long) {
             snapshot = snapshot.copy(lastActivityTs = activity, lastStepRaw = raw, lastBootStamp = boot, lastHeartbeatTs = heartbeat)
         }
+        override suspend fun saveMovement(at: Long) { snapshot = snapshot.copy(lastMovementTs = at) }
         override suspend fun saveLevel(level: SignalLevel, lockSecure: Boolean) { snapshot = snapshot.copy(signalLevel = level, lockSecure = lockSecure) }
         override suspend fun insertEvent(event: ActivityEvent) { events += event }
         override suspend fun insertGap(gap: GapLog) { gaps += gap }
@@ -114,6 +115,30 @@ class CollectorEngineTest {
     private fun engine(store: FakeStore, clock: FakeClock, raw: Boolean = true) = CollectorEngine(
         store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), raw, {})
 
+    @Test fun movementTimestampUpdatesImmediatelyWithoutWaitingForLearningFlush() = runTest {
+        val store = FakeStore(); val clock = FakeClock(); var live = CollectorState()
+        val engine = CollectorEngine(store, clock, ZoneId.of("Asia/Seoul"), PreviewAlarmGateway(), false, { live = it })
+        engine.start(true, true, true, true)
+        engine.signal(SignalType.STEP_DELTA, 100)
+        assertEquals(0L, store.snapshot.lastMovementTs)
+        clock.now += 1_000
+        engine.signal(SignalType.STEP_DELTA, 101)
+        assertEquals(clock.now, live.lastActivity)
+        assertEquals(clock.now, live.lastMovement)
+        assertEquals(clock.now, store.snapshot.lastMovementTs)
+        assertTrue(store.slots.isEmpty())
+        clock.now += 1_000
+        engine.signal(SignalType.MOTION)
+        val movementAt = clock.now
+        assertEquals(movementAt, store.snapshot.lastMovementTs)
+        clock.now += 1_000
+        engine.signal(SignalType.CHARGE_ON)
+        assertEquals(movementAt, store.snapshot.lastMovementTs)
+        val restarted = engine(store, clock, false)
+        restarted.start(true, true, true, true)
+        assertEquals(movementAt, store.snapshot.lastMovementTs)
+    }
+
     @Test fun rareActivitiesPersistImmediatelyInDebugAndRelease() = runTest {
         for (raw in listOf(true, false)) {
             val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw)
@@ -124,7 +149,7 @@ class CollectorEngineTest {
                 assertEquals(clock.now, store.snapshot.lastActivityTs)
             }
             assertEquals(3, store.slots.sumOf { it.eventCount })
-            assertEquals(if (raw) 3 else 0, store.events.size)
+            assertEquals(3, store.events.size)
         }
     }
 
@@ -142,7 +167,7 @@ class CollectorEngineTest {
         engine.signal(SignalType.MOTION_WINDOW)
         assertEquals(40, live.movementUnits)
         assertEquals(30, store.slots.sumOf { it.stepSum })
-        assertEquals(1, live.bufferedEvents)
+        assertEquals(2, live.bufferedEvents)
         engine.flush()
         assertEquals(40, live.movementUnits)
         assertEquals(40, store.slots.sumOf { it.stepSum })
@@ -172,13 +197,13 @@ class CollectorEngineTest {
         engine.start(false, false, false)
         assertEquals(SignalLevel.MINIMAL, store.snapshot.signalLevel)
         engine.signal(SignalType.SCREEN_ON)
-        clock.now += 59_000
+        clock.now += 5_000
         engine.signal(SignalType.SCREEN_OFF)
         assertTrue(store.events.isEmpty())
         engine.signal(SignalType.SCREEN_ON)
-        clock.now += 60_000
+        clock.now += 20_000
         engine.signal(SignalType.SCREEN_OFF)
-        assertEquals(EventType.UNLOCK, store.events.single().type)
+        assertEquals(EventType.SCREEN_USE, store.events.single().type)
         assertEquals(clock.now, store.snapshot.lastActivityTs)
         assertEquals(1, store.slots.sumOf { it.eventCount })
     }
@@ -201,7 +226,8 @@ class CollectorEngineTest {
         engine.signal(SignalType.STEP_DELTA, 3, 2_000_000)
         engine.signal(SignalType.STEP_DELTA, 5, 2_000_000)
         engine.flush()
-        assertEquals(listOf(3, 2), store.events.map { it.value })
+        assertEquals(listOf(3, 2), store.events.filter { it.type < 0 }.map { it.value })
+        assertEquals(1, store.events.count { it.type == EventType.MOTION })
         assertEquals(5, store.slots.sumOf { it.stepSum })
         assertEquals(5, store.snapshot.lastStepRaw)
         assertEquals(2_000_000L, store.snapshot.lastBootStamp)
@@ -219,14 +245,14 @@ class CollectorEngineTest {
         assertEquals(122, store.snapshot.lastStepRaw)
     }
 
-    @Test fun flushRetainsSlotBoundariesAndReleaseDisablesRawEvents() = runTest {
+    @Test fun flushRetainsSlotBoundariesAndReleaseStoresUserEventsWithoutRawDetails() = runTest {
         val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw = false)
         engine.start(false, false, true)
         engine.signal(SignalType.USER_PRESENT)
         clock.now += 60_000
         engine.signal(SignalType.CHARGE_ON)
         engine.stop()
-        assertTrue(store.events.isEmpty())
+        assertEquals(listOf(EventType.UNLOCK, EventType.CHARGE_ON), store.events.map { it.type })
         assertEquals(2, store.slots.size)
         assertNotEquals(store.slots[0].slot, store.slots[1].slot)
         assertEquals(2, store.slots.sumOf { it.eventCount })
@@ -243,5 +269,44 @@ class CollectorEngineTest {
         assertEquals(60, store.gaps.single().gapMin)
         assertFalse(store.gaps.single().reliable)
         assertTrue(store.gaps.single().triggeredAlert)
+    }
+
+    @Test fun screenUsePersistsAtFifteenSecondsWithOrWithoutSecureLock() = runTest {
+        for (secure in listOf(true, false)) {
+            val clock = FakeClock(); val store = FakeStore(); val engine = engine(store, clock, false)
+            engine.start(false, false, secure)
+            engine.signal(SignalType.SCREEN_OFF) // Unknown pre-start session must not count.
+            engine.signal(SignalType.SCREEN_ON)
+            clock.now += 5_000
+            engine.signal(SignalType.SCREEN_OFF)
+            assertTrue(store.events.isEmpty())
+            engine.signal(SignalType.SCREEN_ON)
+            clock.now += 15_000
+            engine.signal(SignalType.SCREEN_OFF)
+            assertEquals(EventType.SCREEN_USE, store.events.single().type)
+            assertEquals(clock.now, store.snapshot.lastActivityTs)
+            assertNull(store.confirmedAt)
+        }
+    }
+
+    @Test fun movementIsOneUserRowPerFlushInBothBuildsAndOnlyDebugKeepsDetails() = runTest {
+        for (raw in listOf(false, true)) {
+            val store = FakeStore(); val clock = FakeClock(); val engine = engine(store, clock, raw)
+            engine.start(true, true, true, true)
+            engine.signal(SignalType.STEP_DELTA, 100)
+            clock.now += 1_000
+            engine.signal(SignalType.STEP_DELTA, 101)
+            engine.signal(SignalType.MOTION)
+            engine.signal(SignalType.MOTION_WINDOW)
+            assertTrue(store.events.none { it.type > 0 })
+            val movementAt = clock.now
+            clock.now += 300_000
+            engine.flush()
+            assertEquals(listOf(EventType.MOTION), store.events.filter { it.type > 0 }.map { it.type })
+            assertEquals(movementAt, store.events.single { it.type > 0 }.ts)
+            assertEquals(if (raw) 3 else 0, store.events.count { it.type < 0 })
+            engine.flush()
+            assertEquals(1, store.events.count { it.type > 0 })
+        }
     }
 }

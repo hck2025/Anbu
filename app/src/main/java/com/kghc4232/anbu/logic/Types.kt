@@ -7,7 +7,7 @@ interface Clock {
 enum class SignalLevel { FULL, BASIC, MINIMAL }
 enum class DayType { WEEKDAY, WEEKEND }
 enum class SignalType {
-    MOTION_WINDOW, SCREEN_ON, SCREEN_OFF, USER_PRESENT, UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF, STEP_DELTA
+    MOTION_WINDOW, SCREEN_ON, SCREEN_OFF, USER_PRESENT, UNLOCK, MOTION, CHARGE_ON, CHARGE_OFF, STEP_DELTA, SCREEN_USE
 }
 
 enum class NotificationBlockedPolicy { CONTINUE_AFTER_WAIT, SKIP_AND_WARN }
@@ -44,6 +44,6 @@ object Params {
     const val SMS_RETRY_DELAY_MIN = 5
     const val TEST_SMS_DAILY_LIMIT = 3
     const val STEP_FLUSH_INTERVAL_MIN = 5
-    const val INSECURE_LOCK_MIN_SCREEN_ON_SEC = 60
+    const val SCREEN_USE_MIN_SEC = 15
     const val STEP_REBOOT_TOLERANCE_MS = 120_000
 }

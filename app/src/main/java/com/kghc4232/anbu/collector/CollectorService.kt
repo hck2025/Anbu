@@ -2,15 +2,20 @@ package com.kghc4232.anbu.collector
 
 import android.app.KeyguardManager
 import android.app.Service
+import android.app.AlarmManager
 import android.content.*
 import android.os.IBinder
 import android.os.SystemClock
+import android.os.PowerManager
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import com.kghc4232.anbu.AnbuApplication
 import com.kghc4232.anbu.BuildConfig
 import com.kghc4232.anbu.logic.SignalType
 import com.kghc4232.anbu.logic.RecoveryTrigger
 import com.kghc4232.anbu.logic.MovementSample
+import com.kghc4232.anbu.logic.Params
 import com.kghc4232.anbu.logic.walkingLikeWindow
 import com.kghc4232.anbu.recovery.RecoveryWorkScheduler
 import kotlinx.coroutines.*
@@ -29,6 +34,10 @@ class CollectorService : Service() {
     private var receiverRegistered = false
     private var destroyed = false
     private var accelerationActive = false
+    private val flushHandler = Handler(Looper.getMainLooper())
+    private val flushAlarm = AlarmManager.OnAlarmListener {
+        if (!destroyed) signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_FLUSH))
+    }
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val type = when (intent.action) {
@@ -59,11 +68,16 @@ class CollectorService : Service() {
             steps = reader
             movement = AndroidMovementReader(this, container.clock)
             val engine = CollectorEngine(container.collectorStore, container.clock, ZoneId.systemDefault(),
-                container.alarms, BuildConfig.DEBUG, container::publish, { ZoneId.systemDefault() })
+                container.alarms, LOG_RAW_EVENTS, container::publish, { ZoneId.systemDefault() })
             scope.launch {
                 var initialized = false
                 try {
+                    if (intent == null && !container.collectorStore.settings().monitoringEnabled) {
+                        stopSelf()
+                        return@launch
+                    }
                     container.settings.setMonitoringEnabled(true)
+                    container.activityLogs.weeklyMaintenance()
                     container.recovery.recover(RecoveryTrigger.SERVICE_START)
                     container.monitoringMutex.withLock {
                         val lockSecure = getSystemService(KeyguardManager::class.java).isDeviceSecure
@@ -87,6 +101,8 @@ class CollectorService : Service() {
                             }
                             ContextCompat.registerReceiver(this@CollectorService, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
                             receiverRegistered = true
+                            if (getSystemService(PowerManager::class.java).isInteractive) enqueue(SignalType.SCREEN_ON)
+                            scheduleFlush()
                         }
                     }
                     RecoveryWorkScheduler.ensure(this@CollectorService)
@@ -94,7 +110,7 @@ class CollectorService : Service() {
                     for (signal in signals) {
                         container.monitoringMutex.withLock {
                             when (signal.action) {
-                                ACTION_FLUSH -> engine.flush()
+                                ACTION_FLUSH -> { engine.flush(); scheduleFlush() }
                                 ACTION_REFRESH_PERMISSIONS -> {
                                     steps.stop()
                                     val actual = steps.start(onStep = { raw -> enqueue(SignalType.STEP_DELTA, raw) }, onMotion = { enqueue(SignalType.MOTION) })
@@ -126,6 +142,7 @@ class CollectorService : Service() {
             }
         }
         if (intent?.action == ACTION_REFRESH_PERMISSIONS) signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_REFRESH_PERMISSIONS))
+        if (intent?.action == ACTION_FLUSH) signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_FLUSH))
         if (BuildConfig.DEBUG) when (intent?.action) {
             ACTION_TEST_WINDOW -> {
                 val now = container.clock.nowMillis()
@@ -134,9 +151,8 @@ class CollectorService : Service() {
                 if (walkingLikeWindow(samples)) enqueue(SignalType.MOTION_WINDOW)
             }
             ACTION_TEST_ACTIVITY -> enqueue(SignalType.MOTION)
-            ACTION_FLUSH -> signals.trySend(Signal(SignalType.SCREEN_OFF, 0, 0, 0, ACTION_FLUSH))
         }
-        return START_NOT_STICKY
+        return START_STICKY
     }
 
     private fun enqueue(type: SignalType, value: Int = 0) {
@@ -144,8 +160,15 @@ class CollectorService : Service() {
         signals.trySend(Signal(type, value, now - SystemClock.elapsedRealtime(), now))
     }
 
+    private fun scheduleFlush() {
+        if (!destroyed) getSystemService(AlarmManager::class.java).set(AlarmManager.RTC,
+            container.clock.nowMillis() + Params.STEP_FLUSH_INTERVAL_MIN * 60_000L,
+            "anbu-activity-flush", flushAlarm, flushHandler)
+    }
+
     override fun onDestroy() {
         destroyed = true
+        getSystemService(AlarmManager::class.java).cancel(flushAlarm)
         if (started) container.alive.beginStop() else { container.alive.stopped(); scope.cancel() }
         if (receiverRegistered) unregisterReceiver(receiver)
         if (::steps.isInitialized) steps.stop()
@@ -158,6 +181,7 @@ class CollectorService : Service() {
 
     private data class Signal(val type: SignalType, val value: Int, val boot: Long, val at: Long, val action: String? = null)
     companion object {
+        private val LOG_RAW_EVENTS = BuildConfig.DEBUG
         const val ACTION_REFRESH_PERMISSIONS = "com.kghc4232.anbu.collector.REFRESH_PERMISSIONS"
         const val ACTION_TEST_WINDOW = "com.kghc4232.anbu.collector.TEST_WINDOW"
         const val ACTION_STOP = "com.kghc4232.anbu.collector.STOP"

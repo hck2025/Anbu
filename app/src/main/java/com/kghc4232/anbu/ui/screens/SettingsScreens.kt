@@ -23,6 +23,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import com.kghc4232.anbu.BuildConfig
 import com.kghc4232.anbu.R
 import com.kghc4232.anbu.ui.VariantUiStep
 import com.kghc4232.anbu.ui.components.AnbuButton
@@ -52,11 +53,12 @@ enum class SettingsSignalLevel { FULL, BASIC, MINIMAL }
 @Composable
 fun SettingsMainScreen(
     state: SettingsUiState, onBack: () -> Unit, onGuardian: () -> Unit, onDetection: () -> Unit,
-    onPermission: () -> Unit, onBattery: () -> Unit, onPrivacy: () -> Unit, onAppInfo: () -> Unit, onStepPermission: () -> Unit = onPermission,
-    variantSteps: List<VariantUiStep> = emptyList(), onVariantStep: (String) -> Unit = {}
+    onPermission: () -> Unit, onBattery: () -> Unit, onAppInfo: () -> Unit, onStepPermission: () -> Unit = onPermission,
+    variantSteps: List<VariantUiStep> = emptyList(), onVariantStep: (String) -> Unit = {}, onActivityLog: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var appSettingsUnavailable by remember { mutableStateOf(false) }
+    var privacyBrowserUnavailable by remember { mutableStateOf(false) }
     SettingsPage(stringResource(R.string.settings_title), onBack) {
         SectionTitle(stringResource(R.string.settings_recipient))
         SettingsRow(R.drawable.ic_supervisor_account, stringResource(R.string.guardian_settings_title),
@@ -71,6 +73,7 @@ fun SettingsMainScreen(
             SettingsSignalLevel.MINIMAL -> R.string.settings_signal_low
         }
         SettingsRow(R.drawable.ic_sensors, stringResource(R.string.settings_accuracy), stringResource(signal), null)
+        SettingsRow(R.drawable.ic_schedule, stringResource(R.string.activity_log_title), stringResource(R.string.activity_log_summary), onActivityLog)
         com.kghc4232.anbu.ui.components.ExactAlarmGuidance()
         SectionTitle(stringResource(R.string.settings_permissions))
         SettingsCard {
@@ -91,13 +94,22 @@ fun SettingsMainScreen(
         variantSteps.forEach { step ->
             AnbuButton(stringResource(R.string.variant_settings_action), { onVariantStep(step.id) })
         }
-        if (state.needsBatteryExemption) SettingsCard {
+        SettingsCard {
             SettingsNote(R.drawable.ic_battery_alert, stringResource(R.string.settings_battery_title))
             Text(stringResource(R.string.settings_battery_hint), style = MaterialTheme.typography.bodyMedium)
             AnbuButton(stringResource(R.string.settings_battery_action), onBattery, style = AnbuButtonStyle.Outlined)
         }
         SectionTitle(stringResource(R.string.settings_information))
-        SettingsRow(R.drawable.ic_policy, stringResource(R.string.settings_privacy), "", onPrivacy)
+        if (BuildConfig.PRIVACY_POLICY_URL.isNotEmpty()) {
+            SettingsRow(R.drawable.ic_policy, stringResource(R.string.settings_privacy),
+                stringResource(R.string.settings_privacy_browser_hint), {
+                    privacyBrowserUnavailable = false
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.PRIVACY_POLICY_URL))) }
+                    catch (_: ActivityNotFoundException) { privacyBrowserUnavailable = true }
+                })
+            if (privacyBrowserUnavailable) Text(stringResource(R.string.settings_privacy_browser_unavailable),
+                style = MaterialTheme.typography.bodyMedium)
+        }
         SettingsRow(R.drawable.ic_info, stringResource(R.string.settings_app_info),
             stringResource(R.string.settings_version, state.versionName), onAppInfo)
     }
@@ -299,7 +311,7 @@ internal fun settingTime(minutes: Int): String = stringResource(R.string.setting
 @Preview(showBackground = true)
 @Preview(showBackground = true, fontScale = 1.5f)
 @Composable
-private fun SettingsPreview() = AnbuTheme { SettingsMainScreen(SettingsUiState(), {}, {}, {}, {}, {}, {}, {}) }
+private fun SettingsPreview() = AnbuTheme { SettingsMainScreen(SettingsUiState(), {}, {}, {}, {}, {}, {}) }
 
 @Preview(showBackground = true)
 @Preview(showBackground = true, fontScale = 1.5f)
