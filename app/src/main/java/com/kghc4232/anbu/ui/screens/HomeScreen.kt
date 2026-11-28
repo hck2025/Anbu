@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -61,13 +64,13 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(Spacing.section)
             ) {
                 HomeHero(state)
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     StatCard(painterResource(R.drawable.ic_schedule), stringResource(R.string.home_last_activity),
                         if (state is HomeUiState.Normal) state.lastActivityText else stringResource(R.string.home_unavailable),
-                        Modifier.weight(1f), inlineHeader = !normal)
+                        Modifier.weight(1f).fillMaxHeight(), inlineHeader = !normal)
                     StatCard(painterResource(R.drawable.ic_directions_walk), stringResource(R.string.home_steps),
                         if (state is HomeUiState.Normal) state.stepsText else stringResource(R.string.home_unavailable),
-                        Modifier.weight(1f), inlineHeader = !normal)
+                        Modifier.weight(1f).fillMaxHeight(), inlineHeader = !normal)
                 }
                 AnbuSwitchRow(stringResource(R.string.home_monitoring),
                     stringResource(if (normal) R.string.home_enabled else R.string.home_disabled),
