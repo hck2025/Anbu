@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -31,6 +32,9 @@ import com.kghc4232.anbu.logic.*
 import com.kghc4232.anbu.notify.SmsGatewayFactory
 import com.kghc4232.anbu.notify.TestMessageResult
 import com.kghc4232.anbu.ui.*
+import com.kghc4232.anbu.ui.components.AnbuButton
+import com.kghc4232.anbu.ui.components.AnbuButtonStyle
+import com.kghc4232.anbu.ui.theme.Spacing
 import com.kghc4232.anbu.ui.screens.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -50,7 +54,7 @@ object AnbuRoutes {
 }
 
 @Composable
-fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController = rememberNavController(),
+fun AnbuNavHost(onExit: () -> Unit, modifier: Modifier = Modifier, navController: NavHostController = rememberNavController(),
     startDestination: String? = null, requestedAlertId: Long? = null) {
     val context = LocalContext.current
     val container = (context.applicationContext as AnbuApplication).container
@@ -135,6 +139,19 @@ fun AnbuNavHost(modifier: Modifier = Modifier, navController: NavHostController 
     Box(modifier.fillMaxSize()) {
         NavHost(navController, startDestination = initial) {
             composable(AnbuRoutes.Home) {
+                var confirmExit by rememberSaveable { mutableStateOf(false) }
+                BackHandler { confirmExit = true }
+                if (confirmExit) AlertDialog(
+                    onDismissRequest = { confirmExit = false },
+                    title = { Text(stringResource(R.string.exit_confirmation_title)) },
+                    text = { Text(stringResource(R.string.exit_confirmation_message), style = MaterialTheme.typography.bodyMedium) },
+                    confirmButton = {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            AnbuButton(stringResource(R.string.exit_yes), { confirmExit = false; onExit() })
+                            AnbuButton(stringResource(R.string.exit_no), { confirmExit = false }, style = AnbuButtonStyle.Outlined)
+                        }
+                    }
+                )
                 val snapshot = homeState
                 val state = when (homePhase(snapshot.settings.monitoringEnabled, snapshot.settings.pausedUntilTs,
                     snapshot.live.running, container.clock.nowMillis())) {

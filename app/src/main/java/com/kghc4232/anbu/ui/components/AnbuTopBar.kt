@@ -22,6 +22,6 @@ fun AnbuTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier)
         IconButton(onBack, Modifier.size(Spacing.touchTarget)) {
             Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.navigate_back), Modifier.size(Spacing.statIcon))
         }
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
     }
 }
