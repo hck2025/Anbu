@@ -14,6 +14,7 @@
 
 | 버전 | 변경 |
 |---|---|
+| F6 감지 기록 (2026-11-29) | 사용자 승인: lastMovementTs, 모든 빌드의 사용자 기록·이동 flush 병합, 28일/5000행 상한·알림90일 정리. Room v2·스키마와 학습·자동 응답 수치 유지. |
 | F6 (2026-11-29) | 사용자 승인 D-07: 잠금과 관계없이 SCREEN_OFF 시 15초 이상 화면 사용 인정, USER_PRESENT는 잠금 해제. 화면 켜짐만 제외·알림 직후 10초 제외 유지. 양수 걸음은 가속도계 유무와 관계없이 활동 인정하며 학습·자동 응답의 중복 방지는 유지. |
 | WP-11·현장 판정 (2026-11-19) | 사용자 G-1/G-1b/G-2 통과·D-18 A 잠정 유지 승인. 이동 단위 자동 확인·직접 알림 응답·lateAck·실제 화면 저장 연결. 수치 변경 없음. |
 | WP-10 (2026-11-18) | 사용자 승인 D-03/D-04/D-18 개발 정책 및 D-23/D-15 DB v2 첫 기록 반영. 대기·판정·자동 확인 값 유지. |
@@ -125,6 +126,7 @@ val NOTIFICATION_BLOCKED_POLICY = NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT 
 | pausedUntilTs | 일시정지 종료 시각 (0이면 해제) | 0 |
 | monitoringEnabled | 감지 ON/OFF | false |
 | lastActivityTs | 마지막 활동 시각 | 0 |
+| lastMovementTs | 마지막 이동 감지 시각(양수 걸음·큰 움직임·인정된 이동 창) | 0 |
 | lastStepRaw / lastBootStamp | 걸음 센서 누적값 / 부팅 시각 추정값 | -1 / 0 |
 | onboardingCompleted | 온보딩 완료 여부 | false |
 | lastHeartbeatTs | 마지막 "살아 있음" 시각 | 0 |
@@ -146,7 +148,7 @@ val NOTIFICATION_BLOCKED_POLICY = NotificationBlockedPolicy.SEND_SMS_AFTER_WAIT 
 ### 3-1. Entity
 
 ```kotlin
-// 원시 이벤트: 베타 로그 추출용. 배포 빌드(LOG_RAW_EVENTS=false)에서는 저장하지 않음. 14일 보관
+// 사용자 감지 기록: 모든 빌드에서 저장. 28일/최대5000행. debug 상세 이동은 음수 type으로 구분.
 @Entity(tableName = "activity_event", indices = [Index("ts")])
 data class ActivityEvent(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -155,6 +157,7 @@ data class ActivityEvent(
 object EventType {
     const val STEP_DELTA = 1; const val UNLOCK = 2; const val SCREEN_ON = 3
     const val CHARGE_ON = 4;  const val CHARGE_OFF = 5; const val MOTION = 6
+    const val SCREEN_USE = 7
 }
 
 // 30분 슬롯 집계: 그래프 및 확장용. 90일 보관
@@ -228,7 +231,7 @@ WP-10은 v2 JSON·FK/중복 스냅샷/재시도 IT를 포함한다. D-15 destruc
 ```kotlin
 @Dao
 interface ActivityDao {
-    @Insert suspend fun insertEvent(e: ActivityEvent): Long          // LOG_RAW_EVENTS 빌드에서만 호출
+    @Insert suspend fun insertEvent(e: ActivityEvent): Long          // 사용자 기록은 모든 빌드에서 저장
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSlotIfAbsent(s: SlotSummary): Long
@@ -275,7 +278,7 @@ interface ActivityDao {
 - Entity 필드·테이블·인덱스를 바꾸면 스키마 버전을 올리고 JSON을 갱신합니다. **스키마 변경은 사전 승인이 필요합니다.**
 - 마이그레이션 정책은 D-15를 따릅니다: 첫 베타 배포 전까지는 `fallbackToDestructiveMigration`을 허용하되 코드에 "배포 전 제거" TODO를 남기고, 베타 배포 이후에는 정식 `Migration`이 필수입니다.
 - 사용자 데이터를 삭제하는 변경은 승인 없이 하지 않습니다.
-- 보관 기간이 지난 데이터 정리는 `weeklyMaintenance`(5-8)에서만 합니다.
+- 감지 기록은 앱 시작·서비스 시작·`weeklyMaintenance`에서 28일/최대5000행으로 정리하고, 삽입 때도 상한을 유지합니다. 활동 집계90일·쉬는 구간/관측 공백56일·알림90일이며 미해결 또는 최근 응답한 알림은 보존합니다.
 
 ---
 
@@ -349,13 +352,16 @@ onActivity(type, value, now):
     isActivity = type in (UNLOCK, SCREEN_USE, MOTION, CHARGE_ON, CHARGE_OFF) or (type in (STEP_DELTA, MOTION_WINDOW) and value > 0)
     if not isActivity: return
 
-    if LOG_RAW_EVENTS: insertEvent(ts=now, type, value)        // 베타 빌드에서만
+    if movement: update(lastMovementTs=now); bufferUserMovement(now)
+    else: insertUserEvent(ts=now, type)                      // 모든 빌드에서 즉시
+    if debug and LOG_RAW_EVENTS and movement: insertRawDetail(ts=now, negativeType, value)
 
     eventBufferCount += 1
     if type in (STEP_DELTA, MOTION_WINDOW): stepBuffer += value // 이동 단위, 컬럼 이름 유지. 가속도계 사용 중 걸음과 이중 계산하지 않음
 
     closeGap(now)                                              // 5-10
-    lastActivityTs = now                                       // 메모리 즉시 갱신, DataStore 저장은 flush 때
+    lastActivityTs = now                                       // 메모리 즉시 갱신
+    if type in (UNLOCK, SCREEN_USE, CHARGE_ON, CHARGE_OFF): flush(now)
     ActivityObserver.onActivity(type, value, now)              // 수동 확인과 마감 재계산 훅 (아래)
     if now - lastFlushTs >= STEP_FLUSH_INTERVAL_MIN minutes: flush(now)   // 타이머가 아니라 이벤트 수신 시점에 검사
 
@@ -632,8 +638,9 @@ weeklyMaintenance(now):
         t.feedbackAdjustMin = decayFeedback(t.feedbackAdjustMin)      // 0 아래로 내려가지 않음
         t.learnedMin = recomputeLearned(dayType); t.sampleCount = ...
         save(t)
-    purgeEvents(now - 14 days); purgeSlots(now - 90 days)
+    purgeEvents(now - 28 days); trimEventsNewest(5000); purgeSlots(now - 90 days)
     purgeGaps(now - 56 days);   purgeMonitoringGaps(now - 56 days)
+    purgeAlerts(triggeredAt < now - 90 days and resolvedAt < now - 90 days)
     rescheduleDeadline(now)
 ```
 
